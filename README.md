@@ -201,7 +201,7 @@ pyauto-xpp comes from his code. Thank you, Prof. Ermentrout.
 
 ## Credits and licence
 
-Made by [Jeevan Kumar Gochhayat](https://github.com/ZetaOne).
+Made by [JKG](https://github.com/ZetaOne) + Claude.
 
 **GNU General Public License, version 3 or later** (GPL-3.0-or-later). See
 [`LICENSE`](LICENSE).
