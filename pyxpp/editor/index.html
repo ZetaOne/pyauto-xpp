@@ -49,7 +49,9 @@ header .sp { flex: 1 }
 .pill.wait::before { background: var(--warn) }
 
 /* setup (not connected) */
-#setup { max-width: 860px; margin: 0 auto; padding: 24px 16px 40px; overflow: auto }
+#setup { max-width: 860px; margin: 0 auto; padding: 24px 16px 40px; overflow: auto; min-width: 0; width: 100%; box-sizing: border-box }
+#setup .cmd { min-width: 0 }
+#setup .cmd pre { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere }
 #setup h1 { font-size: 1.5rem; margin: .2em 0 .4em }
 #setup .lead { color: var(--muted); margin-top: 0 }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin: 16px 0 }
