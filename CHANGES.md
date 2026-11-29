@@ -4,6 +4,16 @@ This folder starts from pyxpp by Youngmin Park
 (https://github.com/youngmp/pyxpp, GPL-2.0-or-later; copy in
 `../resources/pyxpp`). The Python import name is still `pyxpp` for now.
 
+## 2026-11-29 (v0.8.1): the editor opens the books' files
+
+- **"Open in editor" from the books' sites**: the editor opens XPP files, scripts and notebooks from
+  Wilson-Cowan-Notebook, Isochrons-Notebook and Statistical Mechanics of Neuronal Dynamics (at its current
+  and its new address), and fetches the files a notebook reads (the `.ode` files of `ode/`) next to it.
+- Libraries for notebook outputs load with a private `define`, so they no longer clash with the code
+  editor's loader ("Class extends value undefined" in some notebooks is gone).
+- The installer also installs scipy and pandas (some notebooks need them).
+- On phones the editor's start page fits the screen (a long install command no longer widens it).
+
 ## 2026-11-27 (v0.8.0): live widgets in the editor
 
 - **Live Jupyter widgets** in the editor (runs and notebooks): sliders, drop-downs, buttons,
