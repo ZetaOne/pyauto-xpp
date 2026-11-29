@@ -1208,7 +1208,7 @@ function openExample(i, quiet) {
 const REPO_RAW = "https://raw.githubusercontent.com/ZetaOne/pyauto-xpp/main/";
 // also full addresses, but only on the project's own sites (their files are served to any page)
 const OPEN_SITES = ["https://zetaone.github.io/Wilson-Cowan-Notebook/", "https://zetaone.github.io/Isochrons-Notebook/",
-                    "https://zetaone.github.io/pyauto-xpp/"];
+                    "https://zetaone.github.io/Statistical-Mechanics-of-Neurons/", "https://zetaone.github.io/pyauto-xpp/"];
 const OPEN = (() => { const o = qs.get("open"); if (!o || o.includes("..") || !/\.(ipynb|py|ode)$/.test(o)) return null;
   if (/^https:\/\//.test(o)) return OPEN_SITES.some((p) => o.startsWith(p)) && /^[A-Za-z0-9_:/.%-]+$/.test(o) ? o : null;
   return /^[A-Za-z0-9_][A-Za-z0-9_./-]*$/.test(o) ? o : null; })();
@@ -1230,11 +1230,15 @@ function ipynbToPy(nb, path) {
 // files a notebook reads, fetched next to it (into your folder) when it is opened and they are missing:
 // [pattern, [[source (repository path or URL), name in your folder], ...]]
 const WCF = "https://zetaone.github.io/Wilson-Cowan-Notebook/study/files/";
+const SMF = "https://zetaone.github.io/Statistical-Mechanics-of-Neurons/study/files/";
 const COMPANIONS = [
   [/^tutorials\/notebooks\//, [["tutorials/notebooks/xpptut.py", "xpptut.py"]]],
   [/^https:\/\/zetaone\.github\.io\/Wilson-Cowan-Notebook\/study\/files\/.*\.ipynb$/,
    ["one_population", "wc_oscillator", "wc_hysteresis", "stm_form", "amari_bump", "theta_network", "mpr_mean_field",
     "langevin_population"].map((n) => [WCF + n + ".ode", "ode/" + n + ".ode"])],
+  [/^https:\/\/zetaone\.github\.io\/Statistical-Mechanics-of-Neurons\/study\/files\/.*\.ipynb$/,
+   ["double_well", "exact_firing_rate", "kuramoto_ott_antonsen", "langevin_one_loop", "lif_noise", "ornstein_uhlenbeck"]
+     .map((n) => [SMF + n + ".ode", "ode/" + n + ".ode"])],
 ];
 async function openFromRepo(path) {
   for (const [re, files] of COMPANIONS) if (re.test(path)) {
