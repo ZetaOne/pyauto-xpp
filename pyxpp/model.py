@@ -27,6 +27,8 @@ _METHOD_ALIASES = {
     "5dorpri": "5", "dorpri5": "5", "dormprince": "5", "dormand-prince": "5", "dormandprince": "5",
     "83dorpri": "8", "dorpri8": "8", "dorpri83": "8", "rosenbrock": "2", "symplec": "y",
     "backeuler": "b", "backward-euler": "b", "rk": "r",
+    # XPPAUT 8.4 of 2 Dec: Symplectic is the 2-stage Gauss-Legendre method (order 4, any dimension)
+    "gl4": "y", "gauss-legendre": "y", "gausslegendre": "y", "gauss_legendre": "y",
 }
 
 
@@ -71,14 +73,30 @@ class Equilibrium:
     def __init__(self, x, eigenvalues, discrete=False):
         self.x = x
         self.eigenvalues = eigenvalues
+        self._discrete = discrete
         if discrete:
             self.stable = bool(np.all(np.abs(eigenvalues) < 1))
         else:
             self.stable = bool(np.all(eigenvalues.real < 0))
 
+    @property
+    def kind(self):
+        """'stable', 'saddle' or 'unstable' (a saddle has eigenvalues on both sides)"""
+        ev = np.asarray(self.eigenvalues)
+        if ev.size == 0:
+            return "unknown"
+        if getattr(self, "_discrete", False):
+            inside = np.abs(ev) < 1
+        else:
+            inside = ev.real < 0
+        if inside.all():
+            return "stable"
+        return "saddle" if inside.any() else "unstable"
+
     def __repr__(self):
         xs = ", ".join(f"{k}={v:.6g}" for k, v in self.x.items())
-        return f"<Equilibrium {'stable' if self.stable else 'unstable'} {xs}>"
+        k = self.kind if self.kind != "unknown" else ("stable" if self.stable else "unstable")
+        return f"<Equilibrium {k} {xs}>"
 
 
 class _Named:
@@ -147,7 +165,7 @@ class Model:
     args : extra XPP command-line arguments, e.g. ["-setfile", "x.set"].
     """
 
-    def __init__(self, path=None, *, text=None, workdir=None, quiet=True, args=()):
+    def __init__(self, path=None, *, text=None, workdir=None, quiet=True, args=(), defines=None):
         if (path is None) == (text is None):
             raise ValueError("give exactly one of path or text")
         self.workdir = Path(workdir).resolve() if workdir else new_workdir()
@@ -173,6 +191,12 @@ class Model:
         autodir.mkdir(parents=True, exist_ok=True)
         self._c.pyxpp_set_auto_dir(str(autodir).encode())
 
+        # load-time macros (XPPAUT 8.4 of 2 Dec): defines={"N": 80} is the command line's -D N=80,
+        # which wins over a "#define N=..." in the file; the file then uses $N or $(N*N-1)
+        args = list(args)
+        for k, v in (defines or {}).items():
+            args += ["-D", f"{k}={format_answer(v)}"]
+        self.defines = dict(defines or {})
         argv = [b"xppaut", str(self.path).encode(), *[str(a).encode() for a in args]]
         arr = (ctypes.c_char_p * len(argv))(*argv)
         with self._call():
@@ -336,6 +360,13 @@ class Model:
         """Exactly like `@ name=value` in the .ode file."""
         if name.lower() in ("meth", "method"):
             value = method_key(value)
+        gl4 = {"gl4tol": ("GL4Tol", ctypes.c_double), "gl4maxiter": ("GL4MaxIter", ctypes.c_int)}
+        if name.lower().replace("_", "") in gl4:
+            # the Gauss-Legendre (symplectic) method's Newton tolerance and iteration limit;
+            # XPP asks for them in Numerics > Method and has no @ option
+            sym, typ = gl4[name.lower().replace("_", "")]
+            typ.in_dll(self._c, sym).value = typ(value).value if typ is ctypes.c_int else float(value)
+            return
         r = self._c.pyxpp_set_option(str(name).encode(), format_answer(value).encode())
         if r != 0:
             raise XPPError(self._c.pyxpp_error().decode())
@@ -742,6 +773,47 @@ class Model:
         ev = np.array([complex(er[i], em[i]) for i in range(n)])
         disc = ctypes.c_int.in_dll(self._c, "METHOD").value == 0
         return Equilibrium({self.vars[i]: x[i] for i in range(n)}, ev, discrete=disc)
+
+    def save_plot(self, path, color=True):
+        """Save XPP's main graph as drawn: .pdf (new in XPPAUT 8.5), .ps / .eps, or .svg.
+        The @ options grid, xtick, ytick, tickfmt, labsize, ticksize, lw (XPPAUT 8.5)
+        change how it looks; set them with set()."""
+        path = Path(path).resolve()
+        if path.suffix.lower() == ".svg":
+            self.buttons.graphic_stuff.svg(str(path))
+        else:
+            self.buttons.graphic_stuff.postscript({"BW-0/Color-1": 1 if color else 0}, str(path))
+        if not path.exists():
+            raise XPPError(f"XPP did not write {path}")
+        return path
+
+    def all_equilibria(self, x=None, y=None, xlo=None, xhi=None, ylo=None, yhi=None):
+        """Every equilibrium of a planar flow in the 2D view (XPPAUT 8.5, Sing pts > All 2D).
+
+        XPP scans the window on a 120 x 120 grid for cells where both nullclines pass,
+        polishes each candidate with Newton's method and keeps the distinct ones.  Give
+        x, y and the bounds to set the view first (as view() does).  Returns a list of
+        Equilibrium (with eigenvalues and .kind: 'stable', 'saddle' or 'unstable'),
+        sorted by the x-axis variable.  Only for flows with exactly two variables
+        (not maps, delay equations or Markov variables)."""
+        if any(v is not None for v in (x, y, xlo, xhi, ylo, yhi)):
+            self.view(x, y, xlo, xhi, ylo, yhi)
+        nmax = 200
+        xy, n = (ctypes.c_double * (2 * nmax))(), ctypes.c_int(0)
+        axes, counts = (ctypes.c_int * 2)(), (ctypes.c_int * 3)()
+        why = ctypes.create_string_buffer(200)
+        self._run(self._c.pyxpp_all_equilibria, xy, nmax, ctypes.byref(n), axes, counts, why, 200)
+        if n.value < 0:
+            raise XPPError(why.value.decode(errors="replace") or "all equilibria failed")
+        out = []
+        for k in range(n.value):
+            guess = list(self._last_ic[:len(self.vars)])
+            guess[axes[0]], guess[axes[1]] = xy[2 * k], xy[2 * k + 1]
+            try:
+                out.append(self.equilibrium(guess))
+            except XPPError:
+                pass
+        return out
 
     # ------------------------------------------------------------------
     # stable manifolds of planar maps (XPPAUT 8.4 of 25 Nov)

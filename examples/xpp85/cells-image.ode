@@ -1,0 +1,21 @@
+# XPPAUT 8.5 (10 December): an image of a quantity on a grid, like imagesc.
+# The points of a curve are drawn as filled rectangles (cells) of a given
+# size, colored by a quantity: here the energy H = y^2/2 - cos(x) of the
+# pendulum x'' = -sin(x) on a 61 x 61 grid of the phase plane.
+#   @ cellx=, celly=     the size of a cell, in the units of the plot
+#                        (Numerics -> Color code -> Cell size)
+#   @ colorize=1, colorvia=H, colorlo=, colorhi=   color by H
+# Cells are drawn for curves plotted as points: Graphic stuff -> Edit curve,
+# Line type -1 (the script does this).
+# The map below just walks through the grid, one point per step.
+# Script: cells-image.xps
+k(t+1)=k+1
+xx=-pi+(2*pi/60)*mod(k,61)
+yy=-2.5+(5/60)*flr(k/61)
+aux X=xx
+aux Y=yy
+aux H=yy^2/2-cos(xx)
+init k=0
+@ meth=discrete,total=3720,bound=100000,xp=X,yp=Y,xlo=-3.2,xhi=3.2,ylo=-2.6,yhi=2.6
+@ colorize=1,colorvia=H,colorlo=-1,colorhi=2,cellx=0.1047,celly=0.0834
+done

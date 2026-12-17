@@ -5,7 +5,7 @@ description: Every part of pyauto-xpp with an example that has been run
 
 # pyauto-xpp: usage and examples
 
-pyauto-xpp runs XPPAUT 8.4 and its own AUTO from Python, for batch work and
+pyauto-xpp runs XPPAUT 8.5 and its own AUTO from Python, for batch work and
 Python workflows. Every example below was run with the package when this page was
 built (`docs/usage/build_usage.py`); the output under each example is what it
 printed, and each figure is what it saved. The import name is `pyxpp`.
@@ -2211,7 +2211,7 @@ for name, ic in starts.items():
         m.run()
         d = m.auto.run("I", start="periodic", ntst=60, nmax=200, npr=500, ds=-0.05, dsmax=0.5, parmin=0, parmax=20)
         ax[1].plot([p.x for p in d], [p.umax["v"] for p in d], ".", ms=2, label=f"{name}: orbits (max v)")
-        print(f"{name:9s} -> spiking, period {T:.3f};  folds of orbits (AUTO passes each twice):", sorted({round(p.x, 4) for p in d.labeled() if p.type == "LP"}))
+        print(f"{name:9s} -> spiking, period {T:.3f};  folds of orbits (AUTO passes each twice):", sorted({round(p.x, 4) for p in d.labeled() if p.type == "CF"}))
 ax[0].set(xlabel="t", ylabel="v", title="runs at I = 8"); ax[0].legend(fontsize=7)
 ax[1].set(xlabel="I", ylabel="v", xlim=(5, 12), title="AUTO started from where each run ended"); ax[1].legend(fontsize=7)
 fig.tight_layout(); fig.savefig(FIG / "hh_starts.png", dpi=100)
@@ -2354,7 +2354,7 @@ with cf.ThreadPoolExecutor(1) as ex:          # (processes in real use; one thre
 
 ## The XPP inside: versions and what each source drop changed
 
-The package carries Bard Ermentrout's XPPAUT 8.4 source (`csrc/xppaut/`),
+The package carries Bard Ermentrout's XPPAUT 8.5 source (15 Dec 2026, `csrc/xppaut/`),
 updated as new drops arrive; `CHANGES.md` lists each one. The version XPP
 reports is in the log.
 
@@ -2370,7 +2370,7 @@ print(next(l for l in m.log.splitlines() if "XPPAUT" in l).strip())
 ```
 
 ```text
-XPPAUT 8.4.2 Copyright (C) 2002-now  Bard Ermentrout
+XPPAUT 8.5.2 Copyright (C) 2002-now  Bard Ermentrout
 ```
 
 | source | what changed | in pyauto-xpp |
@@ -2382,6 +2382,10 @@ XPPAUT 8.4.2 Copyright (C) 2002-now  Bard Ermentrout
 | update (21 Nov 2026) | the full Lyapunov spectrum by the QR method (`lyapunov.c`, Numerics > stocHast > Liapunov): double precision, its own adaptive Dormand-Prince integrator (so independent of Dt and the method), error bars, the sum against the divergence of the flow, the Kaplan-Yorke dimension; recording scripts (File > recOrd script) | `m.lyapunov_spectrum()`, or `buttons.numerics.stochast.liapunov({...})` with the dialog's fields |
 | update (23 Nov 2026) | AUTO: a new start that keeps the diagram numbers its labels and branch after the diagram's own and keeps their restart data (a fix by the author of XPP Lab); fort.8 closed before it is renamed; a missing restart file is skipped; diagrams saved with 17 digits; the model's parameters put back when AUTO stops at NaN or far outside Par min/max | `m.auto.run(..., keep=True)` keeps the diagram on a new start; two of pyauto-xpp's own patches (closing fort.8, appending a missing fort.8) are now in XPP itself and were dropped |
 | update (25 Nov 2026) | maps: Viewaxes > Cobweb for 1D maps; the Nullcline command draws the zero-change curves f = x, g = y of a planar map; Sing pts on a saddle of a planar map computes its stable manifold without the inverse (`mapmanifold.c`, England, Krauskopf & Osinga 2004; Numerics > stabLe manifold, `@ MFLEN=...`); scripted keys go to the window they were sent to (XQuartz) | `m.nullclines()` returns the zero-change curves unchanged; `m.stable_manifold(near=...)` returns both branches; `pyxpp.plot.cobweb(m)` and `cobweb_data(m)` |
+| update (2 Dec 2026) | load-time macros: `#define N=50` in the file, `$N` and `$(N-1)` in any line, `-D N=80` on the command line; Numerics > Method > Symplectic is now the Gauss-Legendre method of order 4 for any dimension (`GL4 tolerance`, `GL4 max iter`) | `pyxpp.load(path, defines={"N": 80})`; `m.set(meth="gl4", gl4tol=1e-12, gl4maxiter=50)` ("symplectic" still works) |
+| 8.5 (7 Dec 2026) | up to 18 sliders (`@ S1..S18`, `SLIDEEQ`, `SLIDEALL`, ...); Sing pts > All 2D: every equilibrium of a planar flow in the window (`alleq.c`); AUTO's codim-2 table (File > codiM-2 table: BT, CP, ZH, HH, GH) and how a branch of periodic orbits ends (SNIC, homoclinic, or a long-period orbit LPO); line widths `@ lw`, `lwa` | sliders are GUI only; `m.all_equilibria()` (with `.kind` stable, saddle or unstable); `m.auto.codim2()` and `m.auto.branch_ends()`; `lw`, `lwa` through `m.set()` |
+| update (9-10 Dec 2026) | a parameter box on the graph; PDF output (a file name ending in .pdf in Graphic stuff > Postscript); grid lines and ticks: `@ grid, xtick, ytick, tickfmt, labsize, ticksize`; images of cells `@ cellx, celly` | `m.save_plot("fig.pdf")` (or .ps, .svg); the options through `m.set()` |
+| update (15 Dec 2026) | AUTO: Par2 Min and Par2 Max stop a two-parameter curve (`@ par2min, par2max`); the Grab table lists every labelled point; folds of periodic orbits are labelled CF | `m.auto.numerics(par2min=30, par2max=42)`, `m.auto.settings["par2min"]`; `Point.type == "CF"` (`special("LP")` still gives every fold, `special("CF")` the folds of orbits, `Point.fold` either); the grab table is `m.auto.diagram.labeled()` |
 | 13 Nov 2026, later | window-manager close button on every window, bevelled buttons, an X error handler, "OK"/"Close" labels; the integrator draws its progress bar and checks for Esc about 50 times a second instead of at every output point | no window, so nothing to see; results identical; same speed (below) |
 
 **The integrator change, timed.** In the X11 GUI each progress/Esc check
@@ -2398,6 +2402,6 @@ for label, kw in (("rk4, dt = 0.05, every step stored", dict(meth="rk4", dt=0.05
 ```
 
 ```text
-rk4, dt = 0.05, every step stored           281 ms for 200001 rows, v at t = 10000: -0.2914104
-rk4, dt = 0.05, every 20th step stored      231 ms for  10001 rows, v at t = 10000: -0.2914104
+rk4, dt = 0.05, every step stored           307 ms for 200001 rows, v at t = 10000: -0.2914104
+rk4, dt = 0.05, every 20th step stored      251 ms for  10001 rows, v at t = 10000: -0.2914104
 ```

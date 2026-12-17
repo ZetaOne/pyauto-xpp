@@ -1,0 +1,38 @@
+# Thick lines (new in XPPAUT 8.5) on a Hodgkin-Huxley neuron.
+# The reduced Hodgkin-Huxley model (Rinzel): the sodium activation m is
+# instantaneous, m = minf(V), and the sodium inactivation follows the
+# potassium gate, h = 0.8 - n. Two variables, V (mV) and n, so the phase
+# plane (V, n) shows everything: nullclines, the rest state, spikes.
+# I in uA/cm^2. Rest near -65 mV. AUTO: the rest state loses stability at
+# a Hopf point, I = 8.82; the spiking orbits turn at a fold, I = 6.36, so
+# between the two the cell either rests or spikes, depending on a kick.
+#
+# Script, run with File -> Do script (keys F D):
+#   hh-thick-lines.xps  nullclines and trajectories for I = 0, 4, 8 and 15,
+#                       then spiking V(t) at I = 10, then AUTO: the rest
+#                       state against I, the Hopf point and the branch of
+#                       spiking orbits. All drawn thick; saved as
+#                       hh-thick-nullclines-*.png, hh-thick-spikes.png and
+#                       hh-thick-auto.png
+#
+# Line widths: lw=3 draws the curves 3 pixels wide (0, the default, is the
+# thinnest), lwa=4 the AUTO diagram's stable branches 4 wide and the
+# unstable ones and periodic orbits 2. The axes and frames stay thin.
+# Delete the "@ lw=3,lwa=4" line to compare, or try other widths from the
+# command line: -lw 2 -lwa 6 (Settings -> Options).
+par I=0
+par gna=120,gk=36,gl=0.3,ena=50,ek=-77,el=-54.4,h0=0.8
+am(v)=.1*(v+40)/(1-exp(-(v+40)/10))
+bm(v)=4*exp(-(v+65)/18)
+an(v)=.01*(v+55)/(1-exp(-(v+55)/10))
+bn(v)=.125*exp(-(v+65)/80)
+minf(v)=am(v)/(am(v)+bm(v))
+v'=I-gna*minf(v)^3*(h0-n)*(v-ena)-gk*n^4*(v-ek)-gl*(v-el)
+n'=an(v)*(1-n)-bn(v)*n
+init v=-65,n=.317
+@ lw=3,lwa=4
+@ total=100,dt=.02,bound=1000,maxstor=20000
+@ xp=v,yp=n,xlo=-85,xhi=50,ylo=0.2,yhi=0.8
+@ ntst=60,nmax=500,npr=500,ds=.02,dsmin=1e-4,dsmax=1
+@ parmin=-5,parmax=60,autoxmin=-5,autoxmax=60,autoymin=-80,autoymax=50
+done

@@ -1,0 +1,29 @@
+# New in XPPAUT 8.5 (update of 15 December 2026), on a Hodgkin-Huxley neuron:
+# AUTO's CF label, Grab table and Par2 bounds.
+# The reduced Hodgkin-Huxley model (Rinzel): m = minf(V) is instantaneous
+# and h = 0.8 - n, so two variables, V (mV) and n. I in uA/cm^2.
+# The rest state loses stability at a Hopf point (I = 8.82); the spiking
+# orbits born there turn back at a fold of cycles (I = 6.36), now labelled
+# CF (a fold of equilibria stays LP).
+#
+# Script hh-grabtable.xps (File -> Do script, keys F D):
+#  1. the rest state against I, its Hopf point, the spiking orbits with CF;
+#     then AUTO File -> Grab table: every labelled point, click one to grab it
+#  2. the Hopf curve in (I, gk), kept in 30 <= gk <= 42 by AUTO Numerics
+#     Par2 Min and Par2 Max (also @ par2min, par2max below)
+par I=0
+par gna=120,gk=36,gl=0.3,ena=50,ek=-77,el=-54.4,h0=0.8
+am(v)=.1*(v+40)/(1-exp(-(v+40)/10))
+bm(v)=4*exp(-(v+65)/18)
+an(v)=.01*(v+55)/(1-exp(-(v+55)/10))
+bn(v)=.125*exp(-(v+65)/80)
+minf(v)=am(v)/(am(v)+bm(v))
+v'=I-gna*minf(v)^3*(h0-n)*(v-ena)-gk*n^4*(v-ek)-gl*(v-el)
+n'=an(v)*(1-n)-bn(v)*n
+init v=-65,n=.317
+@ total=100,dt=.02,bound=1000,maxstor=20000
+@ xp=v,yp=n,xlo=-85,xhi=50,ylo=0.2,yhi=0.8
+@ ntst=40,nmax=500,npr=500,ds=.02,dsmin=1e-4,dsmax=2
+@ parmin=-5,parmax=60,autoxmin=-5,autoxmax=60,autoymin=-80,autoymax=50
+@ par2min=30,par2max=42
+done

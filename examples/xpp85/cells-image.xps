@@ -1,0 +1,9 @@
+# cells-image.xps (with cells-image.ode): the pendulum's energy as an image.
+keys g e                         # Graphic stuff -> Edit curve
+ok                               # curve 0
+ans Line type=-1                 # points, so they are drawn as cells
+keys i g                         # walk the grid: one cell per point
+msg "Energy of the pendulum as an image: cells 2pi/60 by 5/60, colored by H"
+shot cells-image.png
+shot cells-image.pdf
+shot cells-image.svg

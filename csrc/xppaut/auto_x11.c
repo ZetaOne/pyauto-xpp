@@ -1,5 +1,7 @@
 
 
+int auto_thick(void);
+int auto_thin(void);
 #include "auto_x11.h"
 #include "xpp_script.h"
 #include "auto_nox.h"
@@ -29,6 +31,12 @@
 #include "numerics.h"
 
 #include "pop_list.h"
+#include "auto_syms.h"
+void sptable_refresh_now(void);
+void sptable_grab_moved(void);
+void sptable_refresh(void);
+void sptable_flush(void);
+void sptable_close(void);
 
 
 #define RUBBOX 0
@@ -184,9 +192,9 @@ void redraw_auto_menus()
 int query_special(char* title,char *nsymb)
 {
         int status=1;
-        static char *m[]={"BP","EP","HB","LP","MX","PD","TR","UZ"};
-	static  char key[]="behlmptu";
-	int ch=(char)auto_pop_up_list(title,m,key,8,11,1,10,10,
+        static char *m[]={"BP","EP","HB","LP",CYCLE_FOLD_SYM,"MX","PD","TR","UZ"};
+	static  char key[]="behlcmptu";
+	int ch=(char)auto_pop_up_list(title,m,key,9,11,1,10,10,
 			     aspecial_hint,Auto.hinttxt);
 	if(ch=='b'){
 	  sprintf(nsymb,"BP");
@@ -199,6 +207,9 @@ int query_special(char* title,char *nsymb)
 	}
 	else if(ch=='l'){ 
 	   sprintf(nsymb,"LP");
+	}
+	else if(ch=='c'){ 
+	   sprintf(nsymb,"%s",CYCLE_FOLD_SYM);
 	}
 	else if(ch=='m'){ 
 	   sprintf(nsymb,"MX");
@@ -354,11 +365,19 @@ void auto_grab_point(DIAGRAM *d)
 #define AG_FIRST 2
 #define AG_LAST 3
 
+/* "LP" is any limit point, a fold of equilibria or of cycles (it was before the two were told apart, and old scripts rely on it); the name
+   of the fold of cycles finds only those; the other names are matched exactly */
+static int sym_match(const char *have,const char *want)
+{
+  if(strcmp(have,want)==0)return 1;
+  return strcmp(want,"LP")==0&&strcmp(have,CYCLE_FOLD_SYM)==0;
+}
+
 static int ag_matches(DIAGRAM *d,int kind,const char *symb,int label,int branch)
 {
   char sy[3];
   if(branch!=0&&d->ibr!=branch)return 0;
-  if(kind==AG_TYPE){get_bif_sym(sy,d->itp);return strcmp(sy,symb)==0;}
+  if(kind==AG_TYPE){get_diag_sym(sy,d->itp,d->per);return sym_match(sy,symb);}
   if(kind==AG_LABEL)return d->lab>0&&d->lab==label;
   return 1;
 }
@@ -371,7 +390,7 @@ static void rec_grabbed(DIAGRAM *d)
   DIAGRAM *p;
   int nth=0;
   if(!script_recording())return;
-  get_bif_sym(sy,d->itp);
+  get_diag_sym(sy,d->itp,d->per);
   for(p=bifd;p!=NULL;p=p->next){
     if(ag_matches(p,AG_TYPE,sy,0,d->ibr))nth++;
     if(p==d)break;
@@ -429,7 +448,86 @@ int auto_goto_point(int kind,const char *symb,int n,int label,int branch,char *e
   redo_all_fun_tables();
   redraw_params();
   redraw_ics();
+  sptable_grab_moved();     /* the table of labelled points shows which one is grabbed */
   return 0;
+}
+
+/* ---- the labelled points of the diagram, for the Grab table (see codim2.c) ----
+   A point is listed if AUTO gave it a label.  AUTO labels the special points and also every NPr-th point; the latter have no type, and are
+   left out unless the filter is All. */
+#define GT_NFILT 6
+static const char *gt_filter_names[GT_NFILT]={"Special","Folds","Hopf","PD/TR","BP/EP","All"};
+
+static int gt_pass(DIAGRAM *d,int filter)
+{
+  char sy[3];
+  if(d->lab<=0)return 0;
+  if(filter==5)return 1;
+  get_diag_sym(sy,d->itp,d->per);
+  if(sy[0]==' ')return 0;
+  switch(filter){
+  case 1: return strcmp(sy,"LP")==0||strcmp(sy,CYCLE_FOLD_SYM)==0;
+  case 2: return strcmp(sy,"HB")==0;
+  case 3: return strcmp(sy,"PD")==0||strcmp(sy,"TR")==0;
+  case 4: return strcmp(sy,"BP")==0||strcmp(sy,"EP")==0;
+  }
+  return 1;
+}
+
+int auto_grab_nfilters(void){return GT_NFILT;}
+
+const char *auto_grab_filter_name(int f)
+{
+  return gt_filter_names[((f%GT_NFILT)+GT_NFILT)%GT_NFILT];
+}
+
+int auto_grab_count(int filter)
+{
+  DIAGRAM *d;
+  int n=0;
+  if(Auto.exist==0)return 0;
+  for(d=bifd;d!=NULL;d=d->next)if(gt_pass(d,filter))n++;
+  return n;
+}
+
+static DIAGRAM *gt_kth(int filter,int k)
+{
+  DIAGRAM *d;
+  int i=0;
+  if(Auto.exist==0||k<0)return NULL;
+  for(d=bifd;d!=NULL;d=d->next){
+    if(!gt_pass(d,filter))continue;
+    if(i==k)return d;
+    i++;
+  }
+  return NULL;
+}
+
+/* The line for the k-th point (counting from 0) that passes the filter: branch, point, type, label, the parameters and the period.
+   Returns 0 if there is no such point, 2 if it is the point that is current in the diagram (the grabbed one), 1 otherwise. */
+int auto_grab_text(int filter,int k,char *buf,int len)
+{
+  DIAGRAM *d=gt_kth(filter,k);
+  char sy[3];
+  int n;
+  if(d==NULL)return 0;
+  get_diag_sym(sy,d->itp,d->per);
+  n=snprintf(buf,len,"%4d %5d  %-4s %4d  %s=%.8g",d->ibr,d->ntot,sy,d->lab,upar_names[AutoPar[d->icp1]],d->par[d->icp1]);
+  if(n>0&&n<len&&d->icp2<NAutoPar)
+    n+=snprintf(buf+n,len-n,"  %s=%.8g",upar_names[AutoPar[d->icp2]],d->par[d->icp2]);
+  /* the period is meaningful on a branch of periodic orbits (those have negative branch numbers) and at a Hopf point, the orbit that starts there; on a
+     branch of equilibria the slot that holds it keeps whatever value it last had */
+  if(n>0&&n<len&&d->per>0.0&&(d->ibr<0||(sy[0]=='H'&&sy[1]=='B')))
+    snprintf(buf+n,len-n,"  T=%.6g",d->per);
+  return (d==CUR_DIAGRAM)?2:1;
+}
+
+/* Grab the k-th point that passes the filter, as Grab and Enter would (see auto_goto_point). */
+int auto_grab_kth(int filter,int k,char *err,int errsize)
+{
+  DIAGRAM *d=gt_kth(filter,k);
+  if(d==NULL){snprintf(err,errsize,"there is no such point");return 1;}
+  return auto_goto_point(AG_LABEL,"",1,d->lab,d->ibr,err,errsize);
 }
 
 /* print the labelled points of the diagram to the terminal */
@@ -441,7 +539,7 @@ void auto_list_points(void)
   printf("  %4s %5s %-4s %5s   %s\n","br","pt","type","label","parameter");
   for(d=bifd;d!=NULL;d=d->next){
     if(d->lab==0)continue;
-    get_bif_sym(sy,d->itp);
+    get_diag_sym(sy,d->itp,d->per);
     printf("  %4d %5d %-4s %5d   %.10g\n",d->ibr,d->ntot,sy,d->lab,d->par[d->icp1]);
     n++;
   }
@@ -591,8 +689,8 @@ static void traverse_diagram_x()
        while(1){
          dnew=d->next;
 	 if(dnew==NULL){dnew=d;break;} 
-	 get_bif_sym(symb,dnew->itp);
-	 if(strcmp(symb,nsymb)==0){d=dnew;found=1;break;} 
+	 get_diag_sym(symb,dnew->itp,dnew->per);
+	 if(sym_match(symb,nsymb)){d=dnew;found=1;break;} 
          d=dnew;
          /*if(d->lab==0)break;*/
        }
@@ -617,8 +715,8 @@ static void traverse_diagram_x()
        while(1){
          dnew=d->prev;
 	 if(dnew==NULL){dnew=d;break;} 
-	 get_bif_sym(symb,dnew->itp);
-	 if(strcmp(symb,nsymb)==0){d=dnew;found=1;break;} 
+	 get_diag_sym(symb,dnew->itp,dnew->per);
+	 if(sym_match(symb,nsymb)){d=dnew;found=1;break;} 
          d=dnew;
        }
        if (found)
@@ -770,38 +868,63 @@ void refreshdisplay()
   XFlush(display);
 }
 
+/* Serve the events that are waiting, so that what was exposed is drawn and the ABORT button and Esc are seen.
+   Before looking at the queue the server is asked to finish everything that was requested (XSync): what a request generates, such as
+   the exposures of what a pop-up menu covered, or the repaint that follows a button being cleared for the highlight (XClearArea),
+   arrives only after the server has dealt with it, and without this it can arrive after the last look at the queue; it then waits for
+   the next call, which may be many seconds away when the steps of the continuation are slow, and the button stays blank until then.
+   Serving an event can ask for more, so this goes on until nothing more comes. */
 int byeauto_(iflag)
      int *iflag;
 {
   XEvent event;
   Window w;
   char ch;
+  int busy,rounds=0;
   if(Auto.exist==0)return(1);
   *iflag=0;
- while(XPending(display)>0){
- xpp_next_event(&event);
- switch(event.type){
-	case Expose: do_expose(event);
-	  	     break;
-	case ButtonPress:
-	  w=event.xbutton.window;
-	  if(w==AutoW.abort){SBW;*iflag=1;return(1);}
-          break;
-        case KeyPress:
-	   ch=get_key_press_nr(&event);    /* Esc during a run is not recorded */
-          if(ch==ESC){*iflag=1;return(0);}
-	  break;
-	  
-	}
- }
- 
- return(0);
-
-
+  sptable_flush();
+  do{
+    busy=0;
+    XSync(display,False);
+    while(XPending(display)>0){
+      busy=1;
+      xpp_next_event(&event);
+      switch(event.type){
+      case Expose: do_expose(event);
+        break;
+      case ButtonPress:
+        w=event.xbutton.window;
+        if(w==AutoW.abort){SBW;*iflag=1;return(1);}
+        break;
+      case KeyPress:
+        ch=get_key_press_nr(&event);    /* Esc during a run is not recorded */
+        if(ch==ESC){*iflag=1;return(0);}
+        break;
+      }
+    }
+  }while(busy&&++rounds<20);
+  return(0);
 }
 
-
-
+/* After a pop-up menu of the AUTO window has gone: draw what it covered now, before whatever the menu started (a run can go for a long
+   time between two calls of byeauto_).  Only exposures and the highlight of the buttons are taken from the queue; the mouse and the
+   keys are left for the main loop. */
+static void auto_serve_exposures(void)
+{
+  XEvent ev;
+  int busy,rounds=0;
+  if(Auto.exist==0)return;
+  do{
+    busy=0;
+    XSync(display,False);
+    while(XCheckMaskEvent(display,ExposureMask|EnterWindowMask|LeaveWindowMask,&ev)){
+      busy=1;
+      if(ev.type==Expose)do_expose(ev);
+      else wm_button_hover_event(&ev);
+    }
+  }while(busy&&++rounds<20);
+}
 
 void Circle(x,y,r)
      int x,y,r;
@@ -835,7 +958,9 @@ int def,n,max,x,y;
 char *title,**list,*key,**hints,*httxt;
 {
   Window temp=AutoW.base;
-  return pop_up_list(&temp,title,list,key,n,max,def,x,y,hints,AutoW.hint,httxt);
+  int ch=pop_up_list(&temp,title,list,key,n,max,def,x,y,hints,AutoW.hint,httxt);
+  auto_serve_exposures();
+  return ch;
 }
 
 void RedrawMark()
@@ -849,10 +974,10 @@ void MarkAuto(x,y)
      int x,y;
 {
 
-  LineWidth(2);
+  LineWidth(auto_thick());
   ALINE(x-8,y-8,x+8,y+8);
   ALINE(x+8,y-8,x-8,y+8);
-  LineWidth(1);
+  LineWidth(auto_thin());
 
 
 
@@ -873,11 +998,11 @@ void XORCross(x,y)
    }
 
      XSetFunction(display,small_gc,GXxor);
-      LineWidth(2);
+      LineWidth(auto_thick());
      ALINE(x-8,y,x+8,y);
      ALINE(x,y+8,x,y-8);
      XSetFunction(display,small_gc,GXcopy);
-    LineWidth(1);
+    LineWidth(auto_thin());
    if(xorfix)
    {
 	   XSetForeground(display,small_gc,MyForeColor);   
@@ -990,6 +1115,19 @@ void auto_scroll_window()
 
 
   
+
+/* The widths used for the AUTO diagram: thick for the stable branches and the two-parameter curves, thin (half, rounded up) for the
+   unstable branches, periodic orbits and labels.  The built-in values are 2 and 1. */
+extern int AutoLineWidth;
+int auto_thick(void)
+{
+  return AutoLineWidth;
+}
+int auto_thin(void)
+{
+  int w=(AutoLineWidth+1)/2;
+  return (w<1)?1:w;
+}
 
 void LineWidth(wid)
      int wid;
@@ -1291,6 +1429,7 @@ void auto_kill()
 {
   Auto.exist=0;
   waitasec(ClickTime);
+  sptable_close();
   XDestroySubwindows(display,AutoW.base);
   XDestroyWindow(display,AutoW.base);
   

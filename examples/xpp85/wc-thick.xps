@@ -1,0 +1,22 @@
+# New in XPPAUT 8.5: line widths. wc.ode sets  @ lw=3,lwa=4 : the curves of
+# the plot are drawn 3 pixels wide, and AUTO's stable branches 4 wide (the
+# unstable ones and the periodic orbits 2). The axes and frames stay thin.
+# Compare with thin lines: delete "@ lw=3,lwa=4" from wc.ode (Edit .ode).
+set ie0=2.3;ii0=0;u=.1;v=.05
+keys n n                         # the nullclines, 3 pixels wide
+keys i g                         # a trajectory onto the limit cycle
+set u=.9;v=.8
+keys i g                         # and one from the other side
+shot wc-thick.png
+pause "Thick nullclines and trajectories (lw=3). Next: AUTO with lwa=4"
+set ie0=-2;u=.1;v=.05
+keys e                           # clear the plot
+keys i g i l i l                 # settle at rest (AUTO starts from here)
+keys f a
+autokeys p                       # AUTO Parameter form
+ans Par1=ie0|Par2=ii0
+autokeys r s                     # steady states against ie0: thick where stable
+auto goto HB 1
+autokeys r p                     # periodic orbits from the Hopf point
+shot auto wc-thick-auto.png
+msg "AUTO with lwa=4: stable branches 4 pixels wide, unstable ones and periodic orbits 2. Saved wc-thick.png and wc-thick-auto.png"

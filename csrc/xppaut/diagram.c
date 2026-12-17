@@ -190,6 +190,10 @@ void diagram_max_ids(int *maxlab, int *maxbr)
 extern DIAGRAM *CUR_DIAGRAM;
 void dde_po_clear_saved(void);
 
+void codim2_clear(void);
+void codim2_stream_reset(void);
+void codim2_draw_cross(void);
+void sptable_refresh_now(void);
 void kill_diagrams()
 {
   DIAGRAM *d,*dnew;
@@ -225,10 +229,14 @@ void kill_diagrams()
   /* Grab mode and the stability window keep a pointer into the diagram;
      it pointed at a node that has just been freed */
   CUR_DIAGRAM=NULL;
+  /* the table of codim-2 points was read off this diagram */
+  codim2_clear();
+  codim2_stream_reset();
   /* orbits stored by the delay-equation periodic-orbit solver belong to the
      diagram that was just destroyed */
   dde_po_clear_saved();
   start_diagram(NODE);
+  sptable_refresh_now();      /* the table of the labelled points: the diagram is a new one (the list is valid again only now) */
 }
 
 void redraw_diagram()
@@ -248,6 +256,8 @@ void redraw_diagram()
     d=d->next;
     if(d==NULL)break;
   }
+  codim2_draw_cross();
+  sptable_refresh_now();
 }
 
 void write_info_out()
@@ -538,14 +548,16 @@ int auto_diagram_to_file(const char *filename,int svg)
   return 1;
 }
 
+extern int PS_AsPdf;
+
 void post_auto()
 {
   char filename[XPP_MAX_NAME];
   int status;
   status=ps_options();
   if(status==0)return;
-  sprintf(filename,"auto.ps");
-  status=file_selector("Postscript",filename,"*.ps");
+  sprintf(filename,"auto.%s",PS_AsPdf?"pdf":"ps");
+  status=file_selector(PS_AsPdf?"PDF":"Postscript",filename,PS_AsPdf?"*.pdf":"*.ps");
   if(status==0)return;
   auto_diagram_to_file(filename,0);
 }

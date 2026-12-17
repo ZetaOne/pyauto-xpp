@@ -1,0 +1,16 @@
+# XPPAUT 8.5 (10 December): a grid, chosen ticks and PDF output.
+# A forced, damped oscillator settling onto a periodic orbit.
+#   @ grid=1          grid lines at the tick marks
+#   @ xtick=, ytick=  spacing of the tick marks (0 = automatic)
+#   @ tickfmt=%.1f    number format of the tick labels
+#   @ labsize=, ticksize=   sizes 0-4 of the axis labels and tick numbers
+# The same settings are in Graphic stuff -> axes Opts. Graphic stuff ->
+# Postscript has ps(0)/pdf(1); in a script, shot name.pdf writes a PDF.
+# Script: grid-pdf.xps
+x'=y
+y'=-x-0.1*y+a*cos(w*t)
+par a=0.5,w=1.2
+init x=1,y=0
+@ total=200,dt=.05,xp=x,yp=y,xlo=-3,xhi=3,ylo=-3,yhi=3
+@ grid=1,xtick=1,ytick=0.5,tickfmt=%.1f,labsize=2,ticksize=1,lw=2
+done

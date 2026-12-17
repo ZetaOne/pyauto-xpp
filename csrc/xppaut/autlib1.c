@@ -3,6 +3,10 @@ extern int DelayFlag;
 int auto_delay_eigen(integer ndm, doublereal *u, doublereal *par, doublecomplex *ev, integer *nev);
 #include "auto_c.h"
 #include "xAuto.h"
+#include "auto_syms.h"
+/* A user-defined output is the parameter iuz (0, 1, ...) and its value vuz.  A negative iuz is a STOP: the run ends when the parameter reaches the
+   value.  A stop on parameter k is written -(k+1), so that parameter 0 can be one as well. */
+#define UZIDX(i) (((i)>=0)?(i):(-(i)-1))
 extern XAUTO xAuto;
 extern int NODE;
 extern int RestartLabel;
@@ -2183,7 +2187,7 @@ fnuzae(iap_type *iap, rap_type *rap, doublereal *par, integer *icp, logical *chn
   ntot = iap->ntot;
   ntop = (ntot + 1) % 10000;
 
-  ret_val = par[abs(iuz[iuzr])] - vuz[iuzr];
+  ret_val = par[UZIDX(iuz[iuzr])] - vuz[iuzr];
   *chng = TRUE_;
 
   if (iid >= 3) {
@@ -3106,7 +3110,8 @@ wrline(iap_type *iap, rap_type *rap, doublereal *par, integer *icp, integer *icu
   } else if (itp % 10 == -4) {
     strcpy(atype, "UZ");
   } else if (itp % 10 == 5) {
-    strcpy(atype, "LP");
+    /* a fold of a periodic orbit (it has a period) is not called LP, which is the fold of an equilibrium; see auto_syms.h */
+    strcpy(atype, (par[10]>0.0)?CYCLE_FOLD_SYM:"LP");
   } else if (itp % 10 == 6) {
     strcpy(atype, "BP");
   } else if (itp % 10 == 7) {
@@ -7038,7 +7043,7 @@ fnuzbv(iap_type *iap, rap_type *rap, doublereal *par, integer *icp, logical *chn
   ntot = iap->ntot;
   ntop = (ntot + 1) % 10000;
 
-  ret_val = par[abs(iuz[iuzr])] - vuz[iuzr];
+  ret_val = par[UZIDX(iuz[iuzr])] - vuz[iuzr];
   *chng = TRUE_;
 
   if (iid >= 3) {

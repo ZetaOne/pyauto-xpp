@@ -142,7 +142,7 @@ void find_max_min_tic(tmin,tmax,tic)
 void redraw_cube_pt(double theta,double phi)
 {
   char bob[50];
-  set_linestyle(0);
+  set_linestyle_thin(0);
   make_rot(theta,phi);
   clr_scrn();
   
@@ -154,7 +154,7 @@ void do_axes()
 {
     char s1[20],s2[20],s3[20];
     get_title_str(s1,s2,s3);
-    set_linestyle(0);
+    set_linestyle_thin(0);
     if(Xup){  re_title();
     SmallGr();
     }
@@ -173,7 +173,7 @@ void do_axes()
 void redraw_cube(double theta,double phi)
 {
   char bob[50];
-  set_linestyle(0);
+  set_linestyle_thin(0);
   make_rot(theta,phi); 
   blank_screen(draw_win);
   draw_unit_cube();
@@ -286,6 +286,60 @@ void Frame_3d()
 
 
 
+/* ----------------------------------------------------------------------------------------------------------------
+   Axes of a plot: tick spacing, number format, grid and the size of the text.  The settings are those of the window
+   (Graphic stuff, a(X)es opts); the standard behaviour is unchanged unless they are set.
+   ---------------------------------------------------------------------------------------------------------------- */
+extern void axis_text_metrics(int size,int *cw,int *lh,int *base,int *down);
+extern int axis_text_width(char *s,int size,int cw);
+extern void special_put_text_x11(int x,int y,char *str,int size);
+extern void special_put_text_ps(int x,int y,char *str,int size);
+extern void special_put_text_svg(int x,int y,char *str,int size);
+
+/* the spacing of the tick marks that was asked for, or the automatic one */
+static double tic_spacing(double requested,double lo,double hi)
+{
+  if(requested>0.0)return requested;
+  return make_tics(lo,hi);
+}
+
+/* the text of a tick mark: "%g" unless the window has a safe number format such as %.2f, %5.1f or %.3e */
+static void tick_text(char *buf,int len,double v)
+{
+  char *f=MyGraph->tkfmt;
+  int i=1,ok=0;
+  if(f[0]=='%'){
+    while(f[i]=='+'||f[i]=='-'||f[i]==' '||f[i]=='#'||f[i]=='0')i++;
+    while(f[i]>='0'&&f[i]<='9')i++;
+    if(f[i]=='.'){i++;while(f[i]>='0'&&f[i]<='9')i++;}
+    if((f[i]=='f'||f[i]=='g'||f[i]=='e'||f[i]=='G'||f[i]=='E')&&f[i+1]==0)ok=1;
+  }
+  if(ok)snprintf(buf,len,f,v);
+  else snprintf(buf,len,"%g",v);
+}
+
+/* text of size 0-4 about the point (x,y): just=0 starts there, 1 is centred, 2 ends there; the vertical centre of the line is y.
+   It is drawn with the same fonts as Text, so it is the same on the screen, in PostScript and in SVG. */
+static void axis_text(int x,int y,char *s,int size,int just)
+{
+  int cw,lh,base,down,w,tx,ty;
+  axis_text_metrics(size,&cw,&lh,&base,&down);
+  w=axis_text_width(s,size,cw);
+  tx=x;
+  if(just==1)tx=x-w/2;
+  else if(just==2)tx=x-w;
+  ty=y+down*(base-lh/2);
+  if(PltFmtFlag==PSFMT)special_put_text_ps(tx,ty,s,size);
+  else if(PltFmtFlag==SVGFMT)special_put_text_svg(tx,ty,s,size);
+  else special_put_text_x11(tx,ty,s,size);
+}
+
+/* whether the sizes are in use, and the size to use for the tick numbers and for the labels (a window that sets only one of them uses
+   the middle size, 2, for the other) */
+static int sized_axes(void){return MyGraph->tksize>=0||MyGraph->lbsize>=0;}
+static int tick_size(void){return (MyGraph->tksize>=0)?MyGraph->tksize:2;}
+static int label_size(void){return (MyGraph->lbsize>=0)?MyGraph->lbsize:2;}
+
 void Box_axis(x_min,x_max,y_min,y_max,sx,sy,flag)
      double x_min,x_max,y_min,y_max;
      int flag;
@@ -305,8 +359,8 @@ void Box_axis(x_min,x_max,y_min,y_max,sx,sy,flag)
     ybot=DTop;
   }
  
-  ytic=make_tics(y_min,y_max);
-  xtic=make_tics(x_min,x_max);
+  ytic=tic_spacing(MyGraph->ytick,y_min,y_max);
+  xtic=tic_spacing(MyGraph->xtick,x_min,x_max);
  scale_to_screen((float)MyGraph->xorg,(float)MyGraph->yorg,&yaxis_x,&xaxis_y);
   set_linestyle(-1);
   if(MyGraph->xorgflag&&flag)
@@ -341,22 +395,33 @@ void draw_ytics(s1,start, incr, end)
   x_min=XMin;
   char bob[100];
   int xt,yt,s=1;
+  int down=(DTop<DBottom)?1:-1;
   TextJustify=2; /* Right justification  */
   for(ticvalue=start;ticvalue<=end;ticvalue+=incr){
     place=CheckZero(ticvalue,incr);
     if(ticvalue<y_min||ticvalue>y_max)continue;
-    sprintf(bob,"%g",place);
+    tick_text(bob,100,place);
     scale_to_screen((float)x_min,(float)place,&xt,&yt);
+    if(MyGraph->axgrid){   /* a dotted line across the plot at the tick */
+      set_linestyle(-1);
+      line(DLeft,yt,DRight,yt);
+      set_linestyle(-2);
+    }
     DOING_BOX_AXES=0;
     line(DLeft,yt,DLeft+HTic,yt);
     DOING_BOX_AXES=1;
     line(DRight,yt,DRight-HTic,yt);
     DOING_BOX_AXES=0;
-    put_text(DLeft-(int)(1.25*HChar),yt,bob);
+    if(sized_axes())axis_text(DLeft-(int)(1.25*HChar),yt,bob,tick_size(),2);
+    else put_text(DLeft-(int)(1.25*HChar),yt,bob);
   }
    scale_to_screen((float)x_min,(float)y_max,&xt,&yt);
    if(DTop<DBottom)s=-1;
-   if (PltFmtFlag==SVGFMT)
+   if(sized_axes()){
+     /* the label above the top of the y axis; its text may use \s, \S and so on like Text */
+     axis_text(DLeft,yt-down*2*VChar,s1,label_size(),0);   /* starting above the left edge of the plot, where nothing can clip it */
+   }
+   else if (PltFmtFlag==SVGFMT)
    {
    	
 	fprintf(svgfile,"\n      <text class=\"xppyaxislabelv\" text-anchor=\"middle\" x=\"%d\"  y=\"%d\"\n",0,0);
@@ -365,7 +430,7 @@ void draw_ytics(s1,start, incr, end)
        
         fprintf(svgfile,"\n      <text class=\"xppyaxislabelh\" text-anchor=\"end\" x=\"%d\"  y=\"%d\"\n",DLeft-HChar,yt+2*s*VChar);
         fprintf(svgfile,"      >%s</text>\n",s1);
-			
+		
    }
    else
    {
@@ -387,21 +452,38 @@ void draw_xtics(s2,start, incr, end)
   char bob[100];
   int xt,yt;
   int s=1;
+  int down=(DTop<DBottom)?1:-1;
   if(DTop<DBottom)s=-1;
   TextJustify=1; /* Center justification  */
   for(ticvalue=start;ticvalue<=end;ticvalue+=incr){
     place=CheckZero(ticvalue,incr);
     if(ticvalue<x_min||ticvalue>x_max)continue;
-    sprintf(bob,"%g",place);
+    tick_text(bob,100,place);
     scale_to_screen((float)place,y_min,&xt,&yt);
+    if(MyGraph->axgrid){   /* a dotted line across the plot at the tick */
+      set_linestyle(-1);
+      line(xt,DBottom,xt,DTop);
+      set_linestyle(-2);
+    }
     DOING_BOX_AXES=0;
     line(xt,DBottom,xt,DBottom+s*VTic); 
     DOING_BOX_AXES=1;
     line(xt,DTop,xt,DTop-s*VTic);
     DOING_BOX_AXES=0;
-    put_text(xt,yt-(int)(1.25*VChar*s),bob);
+    if(sized_axes()){
+      int cw,lh,base,dn;
+      axis_text_metrics(tick_size(),&cw,&lh,&base,&dn);
+      axis_text(xt,yt+down*(VTic+lh/2+lh/6),bob,tick_size(),1);
+    }
+    else put_text(xt,yt-(int)(1.25*VChar*s),bob);
   }
-  put_text((DLeft+DRight)/2,yt-(int)(2.5*VChar*s),s2);    
+  if(sized_axes()){
+    int cw,lh,base,dn,cw2,lh2,base2;
+    axis_text_metrics(tick_size(),&cw,&lh,&base,&dn);
+    axis_text_metrics(label_size(),&cw2,&lh2,&base2,&dn);
+    axis_text((DLeft+DRight)/2,yt+down*(VTic+lh+lh/3+lh2/2+lh2/6),s2,label_size(),1);
+  }
+  else put_text((DLeft+DRight)/2,yt-(int)(2.5*VChar*s),s2);    
 
 
 }

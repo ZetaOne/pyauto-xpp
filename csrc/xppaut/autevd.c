@@ -48,6 +48,9 @@ double sign();
 int imin();
 
 
+/* the bounds of the second parameter of a two-parameter run (see init_auto); 0 and 0 is no bound */
+double AutoPar2Min=0.0,AutoPar2Max=0.0;
+
 void init_auto(ndim,nicp,nbc,ips,irs,ilp,ntst,isp,isw,nmx,npr,
 	  ds,dsmin,dsmax,rl0,rl1,a0,a1,
 	  ip1,ip2,ip3,ip4,ip5,nuzr,epsl,epsu,epss,ncol)
@@ -113,6 +116,21 @@ void init_auto(ndim,nicp,nbc,ips,irs,ilp,ntst,isp,isw,nmx,npr,
     xAuto.iuz[i]=UzrPar[i];
      xAuto.vuz[i]=outperiod[i];
   }
+  /* Par Min and Par Max of the Numerics dialog bound only the first parameter of the run.  In a run in two parameters the second one is
+     bounded by Par2 Min and Par2 Max (both 0, or Max not above Min, means no bound): they are two stops, in AUTO's own user output, so
+     that the run ends at the bound and not a step beyond it. */
+  if(nicp>=2&&AutoPar2Max>AutoPar2Min&&ip2>=0&&ip2<8){
+    if(xAuto.nuzr<20){
+      xAuto.iuz[xAuto.nuzr]=-(ip2+1);
+      xAuto.vuz[xAuto.nuzr]=AutoPar2Min;
+      xAuto.nuzr++;
+    }
+    if(xAuto.nuzr<20){
+      xAuto.iuz[xAuto.nuzr]=-(ip2+1);
+      xAuto.vuz[xAuto.nuzr]=AutoPar2Max;
+      xAuto.nuzr++;
+    }
+  }
  
 }
 
@@ -166,6 +184,7 @@ int get_bif_type(ibr,ntot,lab)
   /* if(lab>0)type=SPECIAL; */
   return(type);
 }
+void sptable_refresh(void);
 void addbif(iap_type *iap, rap_type *rap, integer ntots, integer ibrs, double *par,integer *icp,int lab, double *a, double *uhigh, double *ulow, double *u0, double *ubar)
 {
   int type;
@@ -197,6 +216,7 @@ void addbif(iap_type *iap, rap_type *rap, integer ntots, integer ibrs, double *p
   add_diagram(ibrs,ntots,iap->itp,lab,iap->nfpr,*a,uhigh,ulow,u0,ubar,
 	      par,per,iap->ndim,icp1,icp2,icp3,icp4,AutoTwoParam,my_ev.evr,
 	      my_ev.evi);
+  if(lab>0)sptable_refresh();      /* a labelled point: the table of them (if it is open) is a little behind */
 }
     
 

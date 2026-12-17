@@ -1,0 +1,16 @@
+# New in XPPAUT 8.5: Sing pts -> (A)ll 2D, every fixed point of a planar
+# flow with its manifolds, as iapp crosses the fold (lecar.ode).
+# Below iapp ~ 0.08 there are three (a stable node, a saddle and an
+# unstable focus); above it the node and saddle have merged and only the
+# unstable one is left, so the cell fires (a SNIC).
+for iapp in 0 0.04 0.07 0.1
+  set iapp=$iapp
+  keys e                     # Erase
+  keys n n                   # Nullcline -> New
+  keys s a                   # Sing pts -> All 2D
+  ans "1|1|0|0"              # unstable and stable manifolds; no strong ones
+  msg "iapp = $iapp"
+  shot allfixed-$iapp.png
+  pause "Enter: the next iapp"
+end
+msg "The sliders do this live: eq and all are on (set in lecar.ode); drag iapp"

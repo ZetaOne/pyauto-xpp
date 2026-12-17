@@ -92,6 +92,11 @@ _PROTOS = {
                                           P_double, P_double, P_double, P_double,
                                           P_int, P_int, P_double]),
     "pyxpp_view_get": (None, [P_double, P_int]),
+    # XPPAUT 8.5
+    "pyxpp_all_equilibria": (c_int, [P_double, c_int, P_int, P_int, P_int, c_char_p, c_int]),
+    "pyxpp_c2_count": (c_int, []),
+    "pyxpp_c2_scan": (c_int, []),
+    "pyxpp_c2_row": (c_int, [c_int, P_int, P_double, c_char_p, P_double, c_int]),
     "pyxpp_shutdown": (None, []),
 }
 if _WINDOWS:

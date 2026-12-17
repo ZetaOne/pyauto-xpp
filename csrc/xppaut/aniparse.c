@@ -1,3 +1,4 @@
+#include "macros.h"
 #include "aniparse.h"
 #include "color.h"
 #include "parserslow.h"
@@ -2525,6 +2526,9 @@ void read_ani_line(fp,s)
       temp[ihat]=0;
     strcat(s,temp);
   }
+  /* expand $N / $(expr) macros; on error the line is left as it was and
+     the usual ani-file error will follow */
+  macro_process_line(s,255);
   n=strlen(s);
   if(s[n-1]=='\n')s[n-1]=' ';
   s[n]=' ';

@@ -290,7 +290,8 @@ char *text_hint[]={
 "Add squares, circles, etc to plot",
 "Change properties, delete, or move existing add-on",
 "Delete all text, markers, arrows",
-"Create many markers based on browser data"
+"Create many markers based on browser data",
+"Show the values of the parameters in a box on the plot"
 };
 
 char *edit_hint[]={
@@ -303,7 +304,8 @@ char *sing_hint[]={
 "Find fixed points over range of parameter",
 " ",
 "Use mouse to guess fixed point",
-"Monte carlo search for fixed points"};
+"Monte carlo search for fixed points",
+"All fixed points of a 2D flow, with their manifolds"};
 
 char *meth_hint[]={
 "Discrete time -- difference equations",
@@ -320,12 +322,13 @@ char *meth_hint[]={
 "Dormand-Prince5",
 "Dormand-Prince8(3)",
 "Rosenbrock(2,3) - good with discontinuties",
-"Symplectic - x''=F(x)"};
+"Symplectic - Gauss-Legendre 4, fixed step"};
 
 char *color_hint[]={
 " ",
 "Color according to magnitude of derivative",
-"Color according to height of Z-axis"
+"Color according to height of Z-axis",
+"Draw the points of a curve as rectangles of a given size, to fill the plot like an image"
 };
 
 char *tab_hint[]={"Edit the lookup tables","View a table in the data browser"};
@@ -384,13 +387,16 @@ char *afile_hint[]={
 "Select a point in 2 parameter diagram",
 "Draw orbits of labeled points automatically",
 "Put all data from branch into browser",
+"Table of codim-2 points (BT, cusp, zero-Hopf, double Hopf, Bautin)",
+"Table of the special points of the diagram: click one to grab it",
 };
 
 char *aspecial_hint[]={
 "Bifurcation or branch point",
 "Endpoint of a branch",
 "Hopf bifurcation point",
-"Limit point or turning point of a branch",
+"Limit point (fold) of a branch; also finds the folds of cycles (CF)",
+"Fold of a branch of periodic orbits (a limit point that has a period)",
 "Failure to converge",
 "Period doubling bifurcation",
 "Torus bifurcation from a periodic",

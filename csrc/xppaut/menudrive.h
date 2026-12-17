@@ -41,6 +41,7 @@
 #define M_SM 51
 #define M_SR 52
 #define M_SC 53
+#define M_SA 54   /* all equilibria of a 2D flow */
 
 #define M_DD 60
 #define M_DF 61
@@ -130,6 +131,7 @@
 #define M_TE 164
 #define M_TD 165
 #define M_TS 166
+#define M_TB 167
 #define M_TEM 170
 #define M_TEC 171
 #define M_TED 172
@@ -189,6 +191,7 @@
 #define M_UCN 310
 #define M_UCV 311
 #define M_UCA 312
+#define M_UCC 411   /* the size of the rectangles that replace the points (in the Color code menu) */
 
 #define M_UPN 320
 #define M_UPS 321

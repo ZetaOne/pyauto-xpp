@@ -79,21 +79,16 @@ extern FILE *logfile;
 extern int OVERRIDE_QUIET;
 extern int OVERRIDE_LOGFILE;
 
-extern int SLIDER1;
-extern int SLIDER2;
-extern int SLIDER3;
-extern char SLIDER1VAR[20];
-extern char SLIDER2VAR[20];
-extern char SLIDER3VAR[20];
-extern double SLIDER1LO;
-extern double SLIDER2LO;
-extern double SLIDER3LO;
-extern double SLIDER1HI;
-extern double SLIDER2HI;
-extern double SLIDER3HI;
-extern double SLIDER1INIT;
-extern double SLIDER2INIT;
-extern double SLIDER3INIT;
+extern int PlotLineWidth,AutoLineWidth;
+extern int DefAxGrid,DefLabSize,DefTickSize;
+extern double DefXtick,DefYtick;
+extern char DefTickFmt[];
+extern double DefCellX,DefCellY;
+extern double AutoPar2Min,AutoPar2Max;
+extern int SLIDEEQ,SLIDETRAJ,SLIDEALL,SLIDESEP,SLIDESTR,SLIDESUN;
+extern char SLIDERVAR[MAX_PAR_SLIDERS][20];
+extern double SLIDERLO[MAX_PAR_SLIDERS];
+extern double SLIDERHI[MAX_PAR_SLIDERS];
 
 extern int NCBatch,DFBatch;
 extern int DF_GRID;
@@ -556,6 +551,19 @@ void set_all_vals()
  
  FILE *fp;
  
+ /*
+   The options file (default.opt, or the file named by an "option" line in
+   the ODE file) ranks below the command line, the ODE file and .xpprc, but
+   above the built-in defaults.  Options are claimed first come, first
+   served, so it has to be read BEFORE the defaults below are filled in:
+   those mark every option as set, and anything read afterwards is ignored.
+ */
+ if((fp=fopen(options,"r"))!=NULL)
+ {
+  read_defaults(fp);
+  fclose(fp);
+ }
+
  if (notAlreadySet.TIMEPLOT){TIMPLOT=1;notAlreadySet.TIMEPLOT=0;};
  if (notAlreadySet.FOREVER){FOREVER=0;notAlreadySet.FOREVER=0;};
  if (notAlreadySet.BVP_TOL){BVP_TOL=1.e-5;notAlreadySet.BVP_TOL=0;};
@@ -656,12 +664,6 @@ void set_all_vals()
  set_internopts(NULL);
  
 
- if((fp=fopen(options,"r"))!=NULL)
- {
-  read_defaults(fp);
-  fclose(fp);
- } 
-
 
  init_range();
  init_trans();
@@ -717,54 +719,61 @@ if(MY_YLO>=MY_YHI){
 }
 
 
+/*
+  Read an options file.  The format is positional (see "The options file" in
+  the manual): one value per line, in a fixed order.  Because of that, EVERY
+  line has to be consumed even when its option has already been set from a
+  higher priority source (command line, ODE file, .xpprc); in that case only
+  the value is thrown away.  Skipping the read instead would make every later
+  line be taken for the wrong option.
+*/
 void read_defaults(fp)
  FILE *fp;
  {
  char bob[100];
  char *ptr;
- fgets(bob,80,fp);
- ptr=get_first(bob," ");
- if (notAlreadySet.BIG_FONT_NAME)
- {
- 	strcpy(big_font_name,ptr);
-	notAlreadySet.BIG_FONT_NAME=0;
- }
- 
- fgets(bob,80,fp);
- ptr=get_first(bob," ");
- if (notAlreadySet.SMALL_FONT_NAME)
- {
-        
- 	strcpy(small_font_name,ptr);
-	notAlreadySet.SMALL_FONT_NAME=0;
- }
- 
- if (notAlreadySet.PaperWhite){fil_int(fp,&PaperWhite);notAlreadySet.PaperWhite=0;};
- if (notAlreadySet.IXPLT){fil_int(fp,&IXPLT);notAlreadySet.IXPLT=0;};
- if (notAlreadySet.IYPLT){fil_int(fp,&IYPLT);notAlreadySet.IYPLT=0;};
- if (notAlreadySet.IZPLT){fil_int(fp,&IZPLT);notAlreadySet.IZPLT=0;};
- if (notAlreadySet.AXES){fil_int(fp,&AXES);notAlreadySet.PaperWhite=0;};
- if (notAlreadySet.NOUT){fil_int(fp,&NJMP);notAlreadySet.NOUT=0;};
- if (notAlreadySet.NMESH){fil_int(fp,&NMESH);notAlreadySet.NMESH=0;};
- if (notAlreadySet.METHOD){fil_int(fp,&METHOD);notAlreadySet.METHOD=0;};
 
- if (notAlreadySet.TIMEPLOT){fil_int(fp,&TIMPLOT);notAlreadySet.TIMEPLOT=0;};
- if (notAlreadySet.MAXSTOR){fil_int(fp,&MAXSTOR);notAlreadySet.MAXSTOR=0;};
- if (notAlreadySet.TEND){fil_flt(fp,&TEND);notAlreadySet.TEND=0;};
- if (notAlreadySet.DT){fil_flt(fp,&DELTA_T);notAlreadySet.DT=0;};
- if (notAlreadySet.T0){fil_flt(fp,&T0);notAlreadySet.T0=0;};
- if (notAlreadySet.TRANS){fil_flt(fp,&TRANS);notAlreadySet.TRANS=0;};
- if (notAlreadySet.BOUND){fil_flt(fp,&BOUND);notAlreadySet.BOUND=0;};
- if (notAlreadySet.DTMIN){fil_flt(fp,&HMIN);notAlreadySet.DTMIN=0;};
- if (notAlreadySet.DTMAX){fil_flt(fp,&HMAX);notAlreadySet.DTMIN=0;};
- if (notAlreadySet.TOLER){fil_flt(fp,&TOLER);notAlreadySet.TOLER=0;};
- if (notAlreadySet.DELAY){fil_flt(fp,&DELAY);notAlreadySet.DELAY=0;};
- if (notAlreadySet.XLO){fil_flt(fp,&MY_XLO);notAlreadySet.XLO=0;};
- if (notAlreadySet.XHI){fil_flt(fp,&MY_XHI);notAlreadySet.XHI=0;};
- if (notAlreadySet.YLO){fil_flt(fp,&MY_YLO);notAlreadySet.YLO=0;};
- if (notAlreadySet.YHI){fil_flt(fp,&MY_YHI);notAlreadySet.YHI=0;};
+#define OPT_FONT(flag,var) \
+ if(fgets(bob,sizeof(bob),fp)==NULL)return; \
+ if(notAlreadySet.flag){ \
+   ptr=get_first(bob," \t\r\n"); \
+   if(ptr!=NULL){strncpy(var,ptr,99);var[99]='\0';notAlreadySet.flag=0;} \
+ }
+#define OPT_INT(flag,var) \
+ if(fgets(bob,sizeof(bob),fp)==NULL)return; \
+ if(notAlreadySet.flag){var=atoi(bob);notAlreadySet.flag=0;}
+#define OPT_FLT(flag,var) \
+ if(fgets(bob,sizeof(bob),fp)==NULL)return; \
+ if(notAlreadySet.flag){var=atof(bob);notAlreadySet.flag=0;}
 
- 
+ OPT_FONT(BIG_FONT_NAME,big_font_name)
+ OPT_FONT(SMALL_FONT_NAME,small_font_name)
+ OPT_INT(PaperWhite,PaperWhite)
+ OPT_INT(IXPLT,IXPLT)
+ OPT_INT(IYPLT,IYPLT)
+ OPT_INT(IZPLT,IZPLT)
+ OPT_INT(AXES,AXES)
+ OPT_INT(NOUT,NJMP)
+ OPT_INT(NMESH,NMESH)
+ OPT_INT(METHOD,METHOD)
+ OPT_INT(TIMEPLOT,TIMPLOT)
+ OPT_INT(MAXSTOR,MAXSTOR)
+ OPT_FLT(TEND,TEND)
+ OPT_FLT(DT,DELTA_T)
+ OPT_FLT(T0,T0)
+ OPT_FLT(TRANS,TRANS)
+ OPT_FLT(BOUND,BOUND)
+ OPT_FLT(DTMIN,HMIN)
+ OPT_FLT(DTMAX,HMAX)
+ OPT_FLT(TOLER,TOLER)
+ OPT_FLT(DELAY,DELAY)
+ OPT_FLT(XLO,MY_XLO)
+ OPT_FLT(XHI,MY_XHI)
+ OPT_FLT(YLO,MY_YLO)
+ OPT_FLT(YHI,MY_YHI)
+#undef OPT_FONT
+#undef OPT_INT
+#undef OPT_FLT
 }
 
 void fil_flt(fpt,val)
@@ -1124,6 +1133,22 @@ void stor_internopts(s1)
   
 
 
+/* recognise S<n> (kind 0), SLO<n> (kind 1), SHI<n> (kind 2); s1 is upper case.
+   Only an all-digit number after the prefix counts, so S1 never swallows S12 */
+static int slider_option_parse(char *s1,int *kind,int *num)
+{
+  char *p,*q;
+  if(strncmp(s1,"SLO",3)==0){*kind=1;p=s1+3;}
+  else if(strncmp(s1,"SHI",3)==0){*kind=2;p=s1+3;}
+  else if(s1[0]=='S'){*kind=0;p=s1+1;}
+  else return 0;
+  if(*p==0)return 0;
+  for(q=p;*q;q++)
+    if(*q<'0'||*q>'9')return 0;
+  *num=atoi(p);
+  return 1;
+}
+
 int set_option_unmatched=0;   /* set when set_option() does not know the name */
 void set_option(s1,s2,force,mask)
      char *s1,*s2;
@@ -1131,6 +1156,7 @@ void set_option(s1,s2,force,mask)
      OptionsSet *mask;
 {
   int i,j,f;
+ int slkind,slnum;
  char xx[4],yy[4],zz[4];
  char xxl[6],xxh[6],yyl[6],yyh[6];
  static char mkey[]="demragvbqsc582y";
@@ -2096,6 +2122,14 @@ if(msc("PARMIN",s1)){
    }
    return;
  }
+if(strcmp(s1,"PAR2MIN")==0){
+   if ((notAlreadySet.PAR2MIN||force)|| ((mask!=NULL)&&(mask->PAR2MIN==1))){AutoPar2Min=atof(s2);notAlreadySet.PAR2MIN=0;}
+   return;
+ }
+if(strcmp(s1,"PAR2MAX")==0){
+   if ((notAlreadySet.PAR2MAX||force)|| ((mask!=NULL)&&(mask->PAR2MAX==1))){AutoPar2Max=atof(s2);notAlreadySet.PAR2MAX=0;}
+   return;
+ }
 if(msc("PARMAX",s1)){
     if ((notAlreadySet.PARMAX||force)|| ((mask!=NULL)&&(mask->PARMAX==1)))
     {
@@ -2289,82 +2323,169 @@ if(msc("TUTORIAL",s1)){
    }
    return;
  }
- if(msc("S1",s1)){
-     if ((notAlreadySet.SLIDER1||force) || ((mask!=NULL)&&(mask->SLIDER1==1)))
-     {
-	strncpy(SLIDER1VAR,s2,20);
-	SLIDER1VAR[19]= '\0';
-	notAlreadySet.SLIDER1=0;
-     }
-    return;
-  }
+ if(msc("SLIDEEQ",s1)){
+   if(!(msc(s2,"0")||msc(s2,"1")))
+   {
+     plintf("SLIDEEQ option must be 0 or 1.\n");
+     exit(-1);
+   }
+   if ((notAlreadySet.SLIDEEQ||force) || ((mask!=NULL)&&(mask->SLIDEEQ==1)))
+   {
+     SLIDEEQ=atoi(s2);
+     notAlreadySet.SLIDEEQ=0;
+   }
+   return;
+ }
 
-if(msc("S2",s1)){
-     if ((notAlreadySet.SLIDER2||force) || ((mask!=NULL)&&(mask->SLIDER2==1)))
-     {
-    	strncpy(SLIDER2VAR,s2,20);
-	SLIDER2VAR[19]= '\0';
-	notAlreadySet.SLIDER2=0;
-     }
-    return;
+ if(strcmp(s1,"CELLX")==0){
+   if ((notAlreadySet.CELLX||force) || ((mask!=NULL)&&(mask->CELLX==1))){DefCellX=atof(s2);if(DefCellX<0.0)DefCellX=0.0;notAlreadySet.CELLX=0;}
+   return;
+ }
+ if(strcmp(s1,"CELLY")==0){
+   if ((notAlreadySet.CELLY||force) || ((mask!=NULL)&&(mask->CELLY==1))){DefCellY=atof(s2);if(DefCellY<0.0)DefCellY=0.0;notAlreadySet.CELLY=0;}
+   return;
+ }
+ if(strcmp(s1,"GRID")==0){
+   if ((notAlreadySet.AXGRID||force) || ((mask!=NULL)&&(mask->AXGRID==1))){DefAxGrid=(atoi(s2)!=0);notAlreadySet.AXGRID=0;}
+   return;
+ }
+ if(strcmp(s1,"XTICK")==0){
+   if ((notAlreadySet.XTICK||force) || ((mask!=NULL)&&(mask->XTICK==1))){DefXtick=atof(s2);if(DefXtick<0.0)DefXtick=0.0;notAlreadySet.XTICK=0;}
+   return;
+ }
+ if(strcmp(s1,"YTICK")==0){
+   if ((notAlreadySet.YTICK||force) || ((mask!=NULL)&&(mask->YTICK==1))){DefYtick=atof(s2);if(DefYtick<0.0)DefYtick=0.0;notAlreadySet.YTICK=0;}
+   return;
+ }
+ if(strcmp(s1,"TICKFMT")==0){
+   if ((notAlreadySet.TICKFMT||force) || ((mask!=NULL)&&(mask->TICKFMT==1))){strncpy(DefTickFmt,s2,15);DefTickFmt[15]=0;notAlreadySet.TICKFMT=0;}
+   return;
+ }
+ if(strcmp(s1,"LABSIZE")==0){
+   if ((notAlreadySet.LABSIZE||force) || ((mask!=NULL)&&(mask->LABSIZE==1))){DefLabSize=atoi(s2);if(DefLabSize>4)DefLabSize=4;if(DefLabSize<-1)DefLabSize=-1;notAlreadySet.LABSIZE=0;}
+   return;
+ }
+ if(strcmp(s1,"TICKSIZE")==0){
+   if ((notAlreadySet.TICKSIZE||force) || ((mask!=NULL)&&(mask->TICKSIZE==1))){DefTickSize=atoi(s2);if(DefTickSize>4)DefTickSize=4;if(DefTickSize<-1)DefTickSize=-1;notAlreadySet.TICKSIZE=0;}
+   return;
+ }
+ if(strcmp(s1,"LWA")==0){
+   int lw=(int)(atof(s2)+0.5);
+   if(lw<1)lw=1;
+   if(lw>30)lw=30;
+   if ((notAlreadySet.LINEWIDTHA||force) || ((mask!=NULL)&&(mask->LINEWIDTHA==1)))
+   {
+     AutoLineWidth=lw;
+     notAlreadySet.LINEWIDTHA=0;
    }
- if(msc("S3",s1)){
-     if ((notAlreadySet.SLIDER3||force) || ((mask!=NULL)&&(mask->SLIDER3==1)))
-     {	
-     	strncpy(SLIDER3VAR,s2,20);
-	SLIDER3VAR[19]= '\0';
-	notAlreadySet.SLIDER3=0;
-     }
-    return;
-  }
-  if(msc("SLO1",s1)){
-     if ((notAlreadySet.SLIDER1LO||force) || ((mask!=NULL)&&(mask->SLIDER1LO==1)))
-     {
-    	SLIDER1LO=atof(s2);
-	notAlreadySet.SLIDER1LO=0;
-     }
-    return;
-  }
-
-if(msc("SLO2",s1)){
-     if ((notAlreadySet.SLIDER2LO||force) || ((mask!=NULL)&&(mask->SLIDER2LO==1)))
-     {
-    	SLIDER2LO=atof(s2);
-	notAlreadySet.SLIDER2LO=0;
-     }
-    return;
+   return;
+ }
+ if(strcmp(s1,"LW")==0||msc("LINEWIDTH",s1)){
+   int lw=(int)(atof(s2)+0.5);   /* "lw=4." and "lw=4" both mean 4 */
+   if(lw<0)lw=0;
+   if(lw>30)lw=30;
+   if ((notAlreadySet.LINEWIDTH||force) || ((mask!=NULL)&&(mask->LINEWIDTH==1)))
+   {
+     PlotLineWidth=lw;
+     notAlreadySet.LINEWIDTH=0;
    }
- if(msc("SLO3",s1)){
-     if ((notAlreadySet.SLIDER3LO||force) || ((mask!=NULL)&&(mask->SLIDER3LO==1)))
-     {
-    	SLIDER3LO=atof(s2);
-	notAlreadySet.SLIDER3LO=0;
-     }
-    return;
-  }
- if(msc("SHI1",s1)){
-     if ((notAlreadySet.SLIDER1HI||force) || ((mask!=NULL)&&(mask->SLIDER1HI==1)))
-     {
-    	SLIDER1HI=atof(s2);
-	notAlreadySet.SLIDER1HI=0;
-     }
-    return;
-  }
- if(msc("SHI2",s1)){
-     if ((notAlreadySet.SLIDER2HI||force) || ((mask!=NULL)&&(mask->SLIDER2HI==1)))
-     {
-    	SLIDER2HI=atof(s2);
-	notAlreadySet.SLIDER2HI=0;
-     }
-    return;
+   return;
+ }
+ if(msc("SLIDEALL",s1)){
+   if(!(msc(s2,"0")||msc(s2,"1")))
+   {
+     plintf("SLIDEALL option must be 0 or 1.\n");
+     exit(-1);
    }
- if(msc("SHI3",s1)){
-     if ((notAlreadySet.SLIDER3HI||force) || ((mask!=NULL)&&(mask->SLIDER3HI==1)))
-     {
-    	SLIDER3HI=atof(s2);
-	notAlreadySet.SLIDER3HI=0;
+   if ((notAlreadySet.SLIDEALL||force) || ((mask!=NULL)&&(mask->SLIDEALL==1)))
+   {
+     SLIDEALL=atoi(s2);
+     notAlreadySet.SLIDEALL=0;
+   }
+   return;
+ }
+ if(msc("SLIDESEP",s1)){
+   if(!(msc(s2,"0")||msc(s2,"1")))
+   {
+     plintf("SLIDESEP option must be 0 or 1.\n");
+     exit(-1);
+   }
+   if ((notAlreadySet.SLIDESEP||force) || ((mask!=NULL)&&(mask->SLIDESEP==1)))
+   {
+     SLIDESEP=atoi(s2);
+     notAlreadySet.SLIDESEP=0;
+   }
+   return;
+ }
+ if(msc("SLIDESTR",s1)){
+   if(!(msc(s2,"0")||msc(s2,"1")))
+   {
+     plintf("SLIDESTR option must be 0 or 1.\n");
+     exit(-1);
+   }
+   if ((notAlreadySet.SLIDESTR||force) || ((mask!=NULL)&&(mask->SLIDESTR==1)))
+   {
+     SLIDESTR=atoi(s2);
+     notAlreadySet.SLIDESTR=0;
+   }
+   return;
+ }
+ if(msc("SLIDESUN",s1)){
+   if(!(msc(s2,"0")||msc(s2,"1")))
+   {
+     plintf("SLIDESUN option must be 0 or 1.\n");
+     exit(-1);
+   }
+   if ((notAlreadySet.SLIDESUN||force) || ((mask!=NULL)&&(mask->SLIDESUN==1)))
+   {
+     SLIDESUN=atoi(s2);
+     notAlreadySet.SLIDESUN=0;
+   }
+   return;
+ }
+ if(msc("SLIDETRAJ",s1)){
+   if(!(msc(s2,"0")||msc(s2,"1")))
+   {
+     plintf("SLIDETRAJ option must be 0 or 1.\n");
+     exit(-1);
+   }
+   if ((notAlreadySet.SLIDETRAJ||force) || ((mask!=NULL)&&(mask->SLIDETRAJ==1)))
+   {
+     SLIDETRAJ=atoi(s2);
+     notAlreadySet.SLIDETRAJ=0;
+   }
+   return;
+ }
+ /* slider options:  S<n>=name  SLO<n>=low  SHI<n>=high   (n=1..MAX_PAR_SLIDERS)
+    three sliders per row; rows beyond the first appear automatically */
+ if(slider_option_parse(s1,&slkind,&slnum)){
+   if(slnum<1||slnum>MAX_PAR_SLIDERS){
+     plintf("Slider number must be between 1 and %d: %s\n",MAX_PAR_SLIDERS,s1);
+     return;
+   }
+   slnum--;
+   switch(slkind){
+   case 0:
+     if(notAlreadySet.SLIDERN[slnum]||force||((mask!=NULL)&&(mask->SLIDERN[slnum]==1))){
+       strncpy(SLIDERVAR[slnum],s2,19);
+       SLIDERVAR[slnum][19]='\0';
+       notAlreadySet.SLIDERN[slnum]=0;
      }
-    return;
+     break;
+   case 1:
+     if(notAlreadySet.SLIDERNLO[slnum]||force||((mask!=NULL)&&(mask->SLIDERNLO[slnum]==1))){
+       SLIDERLO[slnum]=atof(s2);
+       notAlreadySet.SLIDERNLO[slnum]=0;
+     }
+     break;
+   default:
+     if(notAlreadySet.SLIDERNHI[slnum]||force||((mask!=NULL)&&(mask->SLIDERNHI[slnum]==1))){
+       SLIDERHI[slnum]=atof(s2);
+       notAlreadySet.SLIDERNHI[slnum]=0;
+     }
+     break;
+   }
+   return;
  }
 
  /* postprocessing options

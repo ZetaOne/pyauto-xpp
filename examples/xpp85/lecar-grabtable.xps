@@ -1,0 +1,34 @@
+# New in XPPAUT 8.5 (update of 15 December 2026), in AUTO:
+#  - a fold of periodic orbits is labelled CF (a fold of equilibria stays LP)
+#  - File -> Grab table: a small window with all labelled points; click a
+#    row to grab that point (it also follows Grab)
+#  - Numerics -> Par2 Min / Par2 Max: bounds of the second parameter in a
+#    two-parameter run (0 and 0: none; in the .ode: @ par2min=, par2max=)
+# 1. One parameter (iapp): folds LP of the rest states, a Hopf point, and
+#    the periodic orbits from it with their fold CF
+set iapp=-0.1;phi=0.333
+keys i g i l i l           # settle at rest
+keys f a                   # File -> Auto
+autokeys r s               # Run -> Steady state: LP 2, LP 3, HB 4
+auto goto HB 1
+autokeys r p               # Run -> Periodic: the fold of cycles is CF
+auto list
+autokeys f g               # File -> Grab table
+pause "Grab table: click a row to grab that point. Enter: two parameters"
+# 2. Two parameters (iapp, phi): the Hopf curve, with phi kept in [0.2, 0.6]
+auto goto HB 1
+autokeys p                 # Parameter: the second parameter is phi
+ans Par1=iapp|Par2=phi
+autokeys n                 # Numerics: Par2 Min and Par2 Max
+ans Par2 Min=0.2|Par2 Max=0.6|Nmax=400
+autokeys a t               # Axes -> Two par (phi against iapp)
+ans Xmin=-0.1|Xmax=0.5|Ymin=0.1|Ymax=0.7
+auto goto HB 1
+autokeys r t               # Run -> Two Param, one way: stops at phi = 0.2
+auto goto HB 1
+autokeys n
+ans Ds=-0.02
+autokeys r t               # ... and the other way: stops at phi = 0.6
+auto list
+autokeys f g               # the Grab table again: now with the new points 8 and 9
+msg "The Hopf curve stops where phi reaches Par2 Min (0.2, point 8) and Par2 Max (0.6, point 9)"

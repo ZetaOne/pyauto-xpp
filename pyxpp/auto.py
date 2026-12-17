@@ -27,6 +27,8 @@ _NUMERICS = {  # python name -> AutoNum dialog field
     "parmax": "Par Max", "normmin": "Norm Min", "normmax": "Norm Max",
     "epsu": "EPSU", "epss": "EPSS", "iad": "IAD", "mxbf": "MXBF", "iid": "IID",
     "itmx": "ITMX", "itnw": "ITNW", "nwtn": "NWTN", "iads": "IADS", "suppbp": "SuppBP",
+    # XPPAUT 8.5 (15 Dec): bounds of the second parameter of a two-parameter run
+    "par2min": "Par2 Min", "par2max": "Par2 Max",
 }
 _PLOTS = {"hi": "h", "norm": "n", "hi-lo": "i", "hilo": "i", "period": "p",
           "two_par": "t", "twopar": "t", "frequency": "r", "average": "a"}
@@ -56,6 +58,23 @@ def bif_type(itp):
     i = int(itp) % 10 if itp >= 0 else -((-int(itp)) % 10)
     return {1: "BP", 6: "BP", 2: "LP", 5: "LP", 3: "HB", -4: "UZ", 7: "PD",
             8: "TR", 9: "EP", -9: "MX"}.get(i, "")
+
+
+@dataclass
+class Codim2Point:
+    """A row of XPP's codim-2 table (XPPAUT 8.5)."""
+    type: str           # BT, CP, ZH, HH, GH; or SNIC, HOM, LPO for the end of a branch of orbits
+    curve: object       # "LP" or "HB": the two-parameter curve it was found on (None for branch ends)
+    param: str          # first parameter and its value
+    value: float
+    param2: object      # second parameter and its value (None for branch ends)
+    value2: object
+    period: object      # branch ends: the period of the last orbit
+    branch: object      # branch ends: AUTO's branch number and the label of the point
+    label: object
+    par: dict = field(repr=False)            # AUTO's parameters there
+    u: dict = field(repr=False)              # the equilibrium (or saddle) there
+    eigenvalues: str = field(repr=False)     # XPP's text: eigenvalues, or a note for SNIC/LPO
 
 
 @dataclass
@@ -120,7 +139,17 @@ class Point:
 
     @property
     def type(self):
-        return bif_type(self.itp)
+        """XPP's label: EP, BP, LP, HB, PD, TR, UZ, MX, or CF for a fold of periodic
+        orbits (XPPAUT 8.5; a fold of equilibria stays LP)"""
+        t = bif_type(self.itp)
+        if t == "LP" and self.periodic:
+            return "CF"
+        return t
+
+    @property
+    def fold(self):
+        """True at a fold (limit point) of equilibria (LP) or of periodic orbits (CF)"""
+        return self.type in ("LP", "CF")
 
     @property
     def stable(self):
@@ -164,7 +193,12 @@ class Diagram:
         return [p for p in self.points if p.label]
 
     def special(self, kind):
-        return [p for p in self.points if p.type == kind.upper()]
+        """The points of one type.  "LP" gives every fold, of equilibria and of periodic
+        orbits (CF), as XPP's `auto goto LP` does; "CF" only the folds of orbits."""
+        k = kind.upper()
+        if k == "LP":
+            return [p for p in self.points if p.type in ("LP", "CF")]
+        return [p for p in self.points if p.type == k]
 
     def label(self, n):
         for p in self.points:
@@ -279,7 +313,52 @@ class Auto:
             "parmax": dbl[4], "normmin": dbl[5], "normmax": dbl[6], "epsl": dbl[7],
             "epsu": dbl[8], "epss": dbl[9], "xmin": dbl[10], "xmax": dbl[11],
             "ymin": dbl[12], "ymax": dbl[13], "parameters": pars,
+            "par2min": ctypes.c_double.in_dll(self._c, "AutoPar2Min").value,
+            "par2max": ctypes.c_double.in_dll(self._c, "AutoPar2Max").value,
         }
+
+    # -- XPPAUT 8.5: codim-2 points and the ends of branches of periodic orbits ----
+    def codim2(self):
+        """XPP's table of codimension-two points (AUTO > File > codiM-2 table, XPPAUT 8.5).
+
+        Two-parameter runs along fold (LP) and Hopf (HB) curves find Bogdanov-Takens (BT),
+        cusp (CP), zero-Hopf (ZH), double Hopf (HH) and Bautin / generalised Hopf (GH)
+        points.  One-parameter runs of periodic orbits whose period keeps growing add how
+        the branch ends: SNIC (onto a saddle-node), HOM (a homoclinic orbit to a saddle)
+        and LPO (a labelled orbit of large period to continue with Run > Fixed Period).
+        Returns a list of Codim2Point; the table is cleared with the diagram."""
+        node = self._c.pyxpp_node()
+        npar = self._c.pyxpp_n_auto_par()
+        pnames = [self._c.pyxpp_auto_par_name(i).decode() for i in range(npar)]
+        vars_ = self._m.vars[:node]
+        if ctypes.c_int.in_dll(self._c, "NBifs").value > 1:
+            self._m._run(self._c.pyxpp_c2_scan)      # XPP finds them while drawing the 2-par view
+        ints, dbl = (ctypes.c_int * 12)(), (ctypes.c_double * 11)()
+        txt = ctypes.create_string_buffer(104)
+        u = (ctypes.c_double * max(node, 1))()
+        out = []
+        for k in range(self._c.pyxpp_c2_count()):
+            if self._c.pyxpp_c2_row(k, ints, dbl, txt, u, node) != 0:
+                continue
+            raw = txt.raw
+
+            def cut(a, b):
+                return raw[a:b].split(b"\0", 1)[0].decode(errors="replace").strip()
+            oneparam = ints[5] == 1
+            out.append(Codim2Point(
+                type=cut(0, 8), curve=None if oneparam else ("LP" if ints[1] == 0 else "HB"),
+                param=cut(8, 20), param2=None if oneparam else cut(20, 32),
+                value=dbl[0], value2=None if oneparam else dbl[1],
+                period=dbl[2] if oneparam else None,
+                branch=ints[6] if oneparam else None, label=ints[7] if oneparam else None,
+                par=CIDict({pnames[i]: dbl[3 + i] for i in range(min(npar, 8))}),
+                u=CIDict(zip(vars_, list(u)[:min(ints[11], node)])),
+                eigenvalues=cut(32, 104)))
+        return out
+
+    def branch_ends(self):
+        """The SNIC, HOM and LPO rows of codim2(): how branches of periodic orbits end."""
+        return [c for c in self.codim2() if c.type in ("SNIC", "HOM", "LPO")]
 
     @property
     def diagram(self):

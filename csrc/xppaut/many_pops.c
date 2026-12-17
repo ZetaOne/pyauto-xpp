@@ -1,3 +1,4 @@
+#include "codim2ui.h"
 #include "mapview.h"
 #include "xpplim.h"
 #include "many_pops.h"
@@ -71,6 +72,27 @@ extern char *info_message;
 extern BROWSER my_browser;
 extern Atom deleteWindowAtom;
 LABEL lb[MAXLAB];
+
+/* a box of parameter values on a plot, see add_param_box() */
+#define MAXPBOX 20
+#define PBOX_MAXLINES 120
+#define PBOX_LINELEN 72
+#define PBOX_ROWS 12          /* rows in a column; with more parameters the box gets another column */
+typedef struct {
+  Window w;
+  float x,y;                  /* the upper left corner, in the coordinates of the plot */
+  int use,size,frame;
+  char names[200];            /* the parameters to show, separated by blanks or commas; empty means all of them */
+  int sx0,sy0,sx1,sy1;        /* where it was last drawn on the screen, in pixels, to pick it with the mouse */
+  /* what was last drawn on the screen, so that text whose value has changed can be erased before the new text is drawn: a window that
+     is exposed again is redrawn without being cleared first */
+  int nold,osize,ox[PBOX_MAXLINES],oy[PBOX_MAXLINES];
+  char old[PBOX_MAXLINES][PBOX_LINELEN];
+} PBOX;
+static PBOX pbox[MAXPBOX];
+static void draw_pbox(PBOX *p);
+void axis_text_metrics(int size,int *cw,int *lh,int *base,int *down);
+int axis_text_width(char *s,int size,int cw);
 GROB grob[MAXGROB];
 GRAPH graph[MAXPOP];
 CURVE frz[MAXFRZ];
@@ -400,6 +422,8 @@ void destroy_label(w)
 Window w;
 {
   int i;
+  for(i=0;i<MAXPBOX;i++)
+    if(pbox[i].use&&pbox[i].w==w)pbox[i].use=0;
   for(i=0;i<MAXLAB;i++){
   if((lb[i].use==1)&&(lb[i].w==w)){
 	lb[i].use=0;
@@ -420,6 +444,10 @@ Window w;
  for(i=0;i<MAXGROB;i++){
    if((grob[i].use==1)&&(grob[i].w==w))
      draw_grob(i);
+ }
+ for(i=0;i<MAXPBOX;i++){
+   if(pbox[i].use&&pbox[i].w==w)
+     draw_pbox(&pbox[i]);
  }
  BaseCol();
 }
@@ -661,6 +689,7 @@ void edit_object_com(int com)
 {
   char ans,str[80];
   int i,j,ilab=-1,flag,type;
+  int px=0,py=0,k;
   float x,y;
   float dist=1e20,dd;
 
@@ -670,6 +699,7 @@ void edit_object_com(int com)
  KillMessageBox();
   XFlush(display);
   if(flag){
+      px=i;py=j;   /* the pixel that was clicked: i and j are used again below */
       scale_to_real(i,j,&x,&y);
       /* now search all labels to find the best */
       type=0;  /* label =  0, arrows, etc =1 */
@@ -690,6 +720,57 @@ void edit_object_com(int com)
 	    dist=dd;
 	    type=1;
 	  }
+	}
+      }
+      /* a click anywhere inside a box of parameters picks it */
+      for(k=0;k<MAXPBOX;k++){
+	if(pbox[k].use&&pbox[k].w==draw_win&&px>=pbox[k].sx0&&px<=pbox[k].sx1&&py>=pbox[k].sy0&&py<=pbox[k].sy1){
+	  ilab=k;
+	  type=2;
+	}
+      }
+      if(ilab>=0&&type==2){
+	switch(com){
+	case 0:
+	  ans=(char)TwoChoice("Yes","No","Move the box of parameters ?","yn");
+	  if(ans=='y'){
+	    MessageBox("Click on the new position of its upper left corner");
+	    flag=GetMouseXY(&i,&j);
+	    KillMessageBox();
+	    XFlush(display);
+	    if(flag){
+	      scale_to_real(i,j,&x,&y);
+	      pbox[ilab].x=x;
+	      pbox[ilab].y=y;
+	      pbox[ilab].nold=0;
+	      clr_scrn();
+	      redraw_all();
+	    }
+	  }
+	  break;
+	case 1:
+	  ans=(char)TwoChoice("Yes","No","Change the box of parameters ?","yn");
+	  if(ans=='y'){
+	    new_string("Parameters (blank = all): ",pbox[ilab].names);
+	    new_int("Size 0-4 :",&pbox[ilab].size);
+	    new_int("Frame 1/0 :",&pbox[ilab].frame);
+	    if(pbox[ilab].size>4)pbox[ilab].size=4;
+	    if(pbox[ilab].size<0)pbox[ilab].size=0;
+	    pbox[ilab].frame=(pbox[ilab].frame!=0);
+	    pbox[ilab].nold=0;
+	    clr_scrn();
+	    redraw_all();
+	  }
+	  break;
+	case 2:
+	  ans=(char)TwoChoice("Yes","No","Delete the box of parameters ?","yn");
+	  if(ans=='y'){
+	    pbox[ilab].use=0;
+	    pbox[ilab].w=0;
+	    clr_scrn();
+	    redraw_all();
+	  }
+	  break;
 	}
       }
       if(ilab>=0&&type==0){
@@ -797,6 +878,203 @@ void edit_object_com(int com)
 
   
 
+
+/* ===================================================================================================================
+   A box of parameter values on a plot (Text,etc, param box).
+
+   The box keeps no numbers: every time the picture is drawn, including when a PostScript or SVG file is written, it reads the
+   current values of the parameters.  So a picture made again with other parameters has the new values in its box.  There is one
+   box for each plot window, with its own position, size and list of parameters.  Its geometry is worked out in the units of the
+   output being made: pixels on the screen, tenths of a point in PostScript, and pixels of the 640 by 400 picture in SVG.
+   =================================================================================================================== */
+extern int NUPAR;
+extern int PltFmtFlag,DTop,DBottom;
+extern XFontStruct *romfonts[5],*small_font;
+extern int avromfonts[5];
+int get_val(char *name,double *value);
+void special_put_text_x11(int x,int y,char *str,int size);
+void special_put_text_ps(int x,int y,char *str,int size);
+void special_put_text_svg(int x,int y,char *str,int size);
+void set_linestyle_thin(int ls);
+
+
+/* the lines "name=value" of a box */
+static int pbox_lines(PBOX *p,char lines[][PBOX_LINELEN])
+{
+  int n=0,i=0;
+  double z;
+  if(p->names[0]==0){
+    for(i=0;i<NUPAR&&n<PBOX_MAXLINES;i++){
+      if(get_val(upar_names[i],&z)){
+	sprintf(lines[n],"%s=%g",upar_names[i],z);
+	n++;
+      }
+    }
+  }
+  else {
+    char name[100];
+    int j=0,len=(int)strlen(p->names);
+    for(i=0;i<=len&&n<PBOX_MAXLINES;i++){
+      char c=p->names[i];
+      if(c==' '||c==','||c==0){
+	if(j>0){
+	  name[j]=0;
+	  if(get_val(name,&z)){
+	    sprintf(lines[n],"%s=%g",name,z);
+	    n++;
+	  }
+	  j=0;
+	}
+      }
+      else if(j<98)name[j++]=c;
+    }
+  }
+  return n;
+}
+
+/* the size of the characters in the units of the output: the width of a character (an average, except on the screen where the
+   real width of the text is used), the distance between lines, how far the baseline is below the top of a line, and the direction
+   of "down" in these units */
+static void pbox_font(int size,int *cw,int *lh,int *base,int *down)
+{
+  static int psz[]={8,10,14,18,24};   /* points, as in the PostScript writer (times 10 units) */
+  static int ssz[]={8,12,16,20,24};   /* pixels: the classes xpptext0 ... xpptext4 of the SVG file */
+  *down=(DTop<DBottom)?1:-1;
+  if(PltFmtFlag==PSFMT){
+    int f=psz[size]*10;
+    *cw=(f*52)/100;*lh=(f*6)/5;*base=(f*4)/5;
+  }
+  else if(PltFmtFlag==SVGFMT){
+    int f=ssz[size];
+    *cw=(f*60)/100;*lh=(f*13)/10;*base=(*lh)/2;       /* SVG text is centred on y; sans-serif may be Arial or the wider DejaVu Sans */
+  }
+  else {
+    XFontStruct *fs=(avromfonts[size]==1)?romfonts[size]:small_font;
+    *cw=XTextWidth(fs,"0",1);*lh=fs->ascent+fs->descent+2;*base=fs->ascent+1;
+  }
+}
+
+/* the same, for the text of the axes */
+void axis_text_metrics(int size,int *cw,int *lh,int *base,int *down)
+{
+  pbox_font(size,cw,lh,base,down);
+}
+
+static int pbox_textwidth(char *s,int size,int cw)
+{
+  if(PltFmtFlag!=PSFMT&&PltFmtFlag!=SVGFMT){
+    XFontStruct *fs=(avromfonts[size]==1)?romfonts[size]:small_font;
+    return XTextWidth(fs,s,(int)strlen(s));
+  }
+  return cw*(int)strlen(s);
+}
+
+extern GC font_gc;
+extern unsigned int GrBack;
+
+/* draw a line of text in the background color, to erase it */
+static void erase_text_x11(Window w,int x,int y,char *str,int size)
+{
+  XFontStruct *fs=(avromfonts[size]==1)?romfonts[size]:small_font;
+  XSetFont(display,font_gc,fs->fid);
+  XSetForeground(display,font_gc,GrBack);
+  XDrawString(display,w,font_gc,x,y,str,(int)strlen(str));
+}
+
+int axis_text_width(char *s,int size,int cw)
+{
+  return pbox_textwidth(s,size,cw);
+}
+
+static void draw_pbox(PBOX *p)
+{
+  static char lines[PBOX_MAXLINES][PBOX_LINELEN];
+  int n,i,nr,ncol,cw,lh,base,down,pad,gap,maxw=0,colw,x0,y0,x1,y1;
+  if(MyGraph->ThreeDFlag)return;
+  n=pbox_lines(p,lines);
+  if(n==0)return;
+  pbox_font(p->size,&cw,&lh,&base,&down);
+  pad=lh/3;
+  gap=2*cw;
+  for(i=0;i<n;i++){
+    int w=pbox_textwidth(lines[i],p->size,cw);
+    if(w>maxw)maxw=w;
+  }
+  nr=(n<=PBOX_ROWS)?n:PBOX_ROWS;
+  ncol=(n+nr-1)/nr;
+  colw=maxw+gap;
+  scale_to_screen(p->x,p->y,&x0,&y0);
+  x1=x0+2*pad+ncol*colw-gap;
+  y1=y0+down*(2*pad+nr*lh);
+  if(p->frame){
+    set_linestyle_thin(0);
+    line(x0,y0,x1,y0);
+    line(x1,y0,x1,y1);
+    line(x1,y1,x0,y1);
+    line(x0,y1,x0,y0);
+  }
+  for(i=0;i<n;i++){
+    int col=i/nr,row=i%nr;
+    int tx=x0+pad+col*colw;
+    int ty=y0+down*(pad+row*lh+base);
+    if(PltFmtFlag==PSFMT)special_put_text_ps(tx,ty,lines[i],p->size);
+    else if(PltFmtFlag==SVGFMT)special_put_text_svg(tx,ty,lines[i],p->size);
+    else {
+      /* erase what was there if it is not what we are about to draw, then draw, and remember */
+      if(i<p->nold&&(strcmp(p->old[i],lines[i])!=0||p->ox[i]!=tx||p->oy[i]!=ty||p->osize!=p->size))
+	erase_text_x11(p->w,p->ox[i],p->oy[i],p->old[i],p->osize);
+      special_put_text_x11(tx,ty,lines[i],p->size);
+      strcpy(p->old[i],lines[i]);p->ox[i]=tx;p->oy[i]=ty;
+    }
+  }
+  if(PltFmtFlag!=PSFMT&&PltFmtFlag!=SVGFMT){
+    for(i=n;i<p->nold;i++)erase_text_x11(p->w,p->ox[i],p->oy[i],p->old[i],p->osize);   /* fewer lines than before */
+    p->nold=n;
+    p->osize=p->size;
+  }
+  if(PltFmtFlag!=PSFMT&&PltFmtFlag!=SVGFMT){   /* remember where it is, to pick it with the mouse */
+    p->sx0=(x0<x1)?x0:x1;p->sx1=(x0<x1)?x1:x0;
+    p->sy0=(y0<y1)?y0:y1;p->sy1=(y0<y1)?y1:y0;
+  }
+}
+
+void add_param_box(void)
+{
+  char names[200]="";
+  int size=1,frame=1,x,y,i,k=-1,free_=-1;
+  float xp,yp;
+  Window temp=main_win;
+  for(i=0;i<MAXPBOX;i++){
+    if(pbox[i].use&&pbox[i].w==draw_win)k=i;
+    if(!pbox[i].use&&free_<0)free_=i;
+  }
+  if(k>=0){strcpy(names,pbox[k].names);size=pbox[k].size;frame=pbox[k].frame;}
+  if(k<0&&free_<0){err_msg("Too many parameter boxes");return;}
+  if(new_string("Parameters (blank = all): ",names)==0)return;
+  new_int("Size 0-4 :",&size);
+  new_int("Frame 1/0 :",&frame);
+  if(size>4)size=4;
+  if(size<0)size=0;
+  message_box(&temp,0,SCALEY-5*DCURY,"Place the box with the mouse (its upper left corner)");
+  if(GetMouseXY(&x,&y)){
+    scale_to_real(x,y,&xp,&yp);
+    if(k<0)k=free_;
+    pbox[k].use=1;
+    pbox[k].nold=0;
+    pbox[k].w=draw_win;
+    pbox[k].x=xp;
+    pbox[k].y=yp;
+    pbox[k].size=size;
+    pbox[k].frame=(frame!=0);
+    strncpy(pbox[k].names,names,199);
+    pbox[k].names[199]=0;
+  }
+  waitasec(ClickTime);
+  XDestroyWindow(display,temp);
+  clr_scrn();
+  redraw_all();
+}
+
 void do_gr_objs_com(int com)
 {
   switch(com){
@@ -814,6 +1092,9 @@ void do_gr_objs_com(int com)
     break;
   case 6:
     add_markers();
+    break;
+  case 7:
+    add_param_box();
     break;
     /*case 4:
     edit_object();
@@ -1110,6 +1391,7 @@ void do_expose(ev)
   RedrawMessageBox(ev.xany.window);
   draw_eq_list(ev.xany.window);
   draw_eq_box(ev.xany.window);
+  codim2_expose(ev.xany.window);
   do_box_expose(ev.xany.window);
   expose_slides(ev.xany.window);
   menu_expose(ev.xany.window);
@@ -1171,7 +1453,8 @@ void do_expose(ev)
 void resize_all_pops(wid,hgt)
 int wid,hgt;
 {
- int nw=wid-16-16*DCURX+7,nh=hgt-3*DCURYb-4*DCURYs-24;
+ int nw=wid-16-16*DCURX+7,nh=hgt-3*DCURYb-4*DCURYs-24-slider_extra_height();
+ if(nh<40)nh=40;  /* never ask X for a silly size */
  nw=4*((nw/4));
  nh=4*((nh/4));
  XResizeWindow(display,graph[0].w,nw,nh);

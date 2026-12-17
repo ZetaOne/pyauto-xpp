@@ -254,6 +254,9 @@ double *ystart,*yend;
        swap_color(&color,1);
        return;
      }
+     if(!(storind<MAXSTOR)){     /* more steps than the store has rows: make room */
+       if(stor_full()==0)break;
+     }
      storage[0][storind]=temp;
      if(side==0)for(j=0;j<NODE;j++)storage[j+1][storind]=ystart[j];
      else for(j=0;j<NODE;j++)storage[j+1][storind]=yend[j];

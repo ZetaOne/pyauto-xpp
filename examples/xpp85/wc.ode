@@ -1,0 +1,32 @@
+# Wilson-Cowan: an excitatory (u) and an inhibitory (v) population.
+# Scripts (new in XPPAUT 8.4), run with File -> Do script (keys F D):
+#   wc-portraits.xps  phase portraits for 6 inputs ie0 in one go: nullclines
+#                     and 4 clicked starting points each, shown one after
+#                     another; the last saved as wc-portraits.png
+#   wc-lecture.xps    a lecture with pauses: how the input ie0 reshapes the
+#                     phase plane (rest, oscillation, high activity)
+#   wc-auto.xps       AUTO, start to finish: steady states against ie0
+#                     (folds and Hopf points), the periodic orbits, then
+#                     the two-parameter curves of folds and Hopf points in
+#                     the (ie0, ii0) plane, saved as wc-auto.png
+#   wc-thick.xps      thick lines (new in 8.5): nullclines and trajectories
+#                     drawn 3 pixels wide, then AUTO's diagram with its
+#                     stable branches 4 wide; saved as wc-thick.png and
+#                     wc-thick-auto.png
+# Line widths (new in XPPAUT 8.5): lw=3 draws the curves 3 pixels wide
+# (0, the default, is the thinnest line), lwa=4 the AUTO diagram's stable
+# branches 4 wide and the unstable ones and periodic orbits 2. The axes and
+# frames stay thin. Delete the line "@ lw=3,lwa=4" below to compare, or try
+# other widths from the command line: -lw 2 -lwa 6 (Settings -> Options).
+par ie0=0,ii0=0
+f(u)=1/(1+exp(-u))
+par aee=16,aie=12,aei=15,aii=3,ze=3,zi=3
+par tau=1
+init u=.1,v=.05
+u'=-u+f(aee*u-aie*v-ze+ie0)
+v'=(-v+f(aei*u-aii*v-zi+ii0))/tau
+@ total=40,xp=u,yp=v,xlo=-.1,xhi=1,ylo=-.1,yhi=1
+@ ds=.02,dsmax=.05,dsmin=1e-4,nmax=400,npr=400
+@ parmin=-2,parmax=6,autoxmin=-2,autoxmax=6,autoymin=0,autoymax=1
+@ lw=3,lwa=4
+done

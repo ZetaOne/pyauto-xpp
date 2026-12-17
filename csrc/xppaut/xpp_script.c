@@ -30,7 +30,7 @@
         auto goto lab 5                would (see below);  auto list  prints the
                                        labelled points
         shot fig.ps [options]          save the plot (shot auto d.svg: the AUTO
-                                       diagram); .ps or .svg; options color=0|1
+                                       diagram); .ps, .pdf or .svg; options color=0|1
                                        orient=land|port fontsize=N font=Name
                                        linewidth=X apply to this file only
         for a in 1 2.5 4  /  for a = 0:0.5:2  /  repeat 3  ...  end
@@ -85,6 +85,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "auto_syms.h"
 #include <ctype.h>
 #include <math.h>
 #include <stdarg.h>
@@ -1007,7 +1008,7 @@ int script_load(void)
       char tmp[512],*tk[8],*t;
       int nt=0,idx,k,kind=AG_TYPE,nn=1,lab=0,br=0,okparse=1;
       char sym[4]="";
-      static const char *types[]={"BP","EP","HB","LP","MX","PD","TR","UZ",NULL};
+      static const char *types[]={"BP","EP","HB","LP",CYCLE_FOLD_SYM,"MX","PD","TR","UZ",NULL};
       strncpy(tmp,arg,sizeof(tmp)-1);tmp[sizeof(tmp)-1]=0;
       for(t=strtok(tmp," \t");t!=NULL&&nt<8;t=strtok(NULL," \t"))tk[nt++]=t;
       for(k=0;k<nt;k++){char *q;for(q=tk[k];*q;q++)*q=(char)tolower((unsigned char)*q);}
@@ -1041,7 +1042,7 @@ int script_load(void)
           if(strlen(tk[1])==2&&strcmp(up,types[k])==0){strcpy(sym,types[k]);break;}
         }
         if(sym[0]==0){
-          load_error("%s:%d: unknown point type \"%s\" (use BP EP HB LP MX PD TR UZ, lab N, first or last)",script_name,line,tk[1]);
+          load_error("%s:%d: unknown point type \"%s\" (use BP EP HB LP %s MX PD TR UZ, lab N, first or last)",script_name,line,tk[1],CYCLE_FOLD_SYM);
           bad=1;continue;
         }
         kind=AG_TYPE;
@@ -1090,8 +1091,8 @@ int script_load(void)
       }
       strncpy(file,t,sizeof(file)-1);file[sizeof(file)-1]=0;
       dot=strrchr(file,'.');
-      if(dot==NULL||(strcasecmp(dot,".ps")!=0&&strcasecmp(dot,".svg")!=0)){
-        load_error("%s:%d: shot: the file name must end in .ps (Postscript) or .svg",script_name,line);
+      if(dot==NULL||(strcasecmp(dot,".ps")!=0&&strcasecmp(dot,".svg")!=0&&strcasecmp(dot,".pdf")!=0)){
+        load_error("%s:%d: shot: the file name must end in .ps (Postscript), .pdf or .svg",script_name,line);
         bad=1;continue;
       }
       svg=(strcasecmp(dot,".svg")==0);

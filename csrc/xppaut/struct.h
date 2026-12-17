@@ -68,6 +68,10 @@ typedef struct {
 	        int xorgflag,yorgflag,zorgflag;
 		int ColorFlag,ColorValue;
 	        char xlabel[30],ylabel[30],zlabel[30];
+	        int axgrid,lbsize,tksize;   /* a grid at the tick marks; sizes 0-4 of the axis labels and of the tick numbers (-1 = as before) */
+	        double xtick,ytick;         /* spacing of the tick marks, 0 for automatic */
+	        char tkfmt[16];             /* number format of the tick marks, empty for %g */
+	        double cellx,celly;         /* size, in the units of the plot, of the rectangles that replace the points of a curve; 0 for the usual points */
                 char gr_info[256];
 		} GRAPH;
 

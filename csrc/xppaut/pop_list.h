@@ -15,7 +15,7 @@
 
 
 
-#define MAX_N_SBOX 22
+#define MAX_N_SBOX 28     /* the most fields of a form dialog: 7 rows of 4; the arrays of STRING_BOX are this long */
 #define MAX_LEN_SBOX 25 
 
 
@@ -78,6 +78,9 @@ typedef struct {
                 int hgt,wid;
                 int hh[MAX_N_SBOX];
 		} STRING_BOX;
+
+/* optional field-commit hook for string boxes (see pop_list.c) */
+extern void (*sbox_field_hook)(int field,int n,char values[][MAX_LEN_SBOX]);
 
 
 typedef struct {

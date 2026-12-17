@@ -93,13 +93,45 @@ PATCHES = [
     ("auto_nox.c", r"^  nstor=ndim;$",
      '  nstor=ndim;\n  if(flg!=0&&nrow>MAXSTOR){auto_err("Orbit longer than the storage: increase MAXSTOR");'
      'fclose(fp);return;}  /* pyxpp */'),
+    # XPPAUT 8.5, Sing pts > All 2D: keep the equilibria it found (sorted by x) for Python
+    ("alleq.c", r"^  qsort\(root,nroot,2\*sizeof\(double\),cmp_x\);$",
+     "  qsort(root,nroot,2*sizeof(double),cmp_x);\n  pyxpp_alleq_note(nroot,&root[0][0],ax,ay);  /* pyxpp */"),
 ]
-# auto_nox.c needs a prototype for pyxpp_auto_home
-PROTOTYPES = {"auto_nox.c": "char *pyxpp_auto_home(void);\n"}
+# prototypes for the functions the patches call
+PROTOTYPES = {"auto_nox.c": "char *pyxpp_auto_home(void);\n",
+              "alleq.c": "void pyxpp_alleq_note(int n, const double *xy, int ax, int ay);\n"}
+# code added at the end of a file: readers for XPP's own (static) tables
+APPENDS = {"codim2.c": r"""
+
+/* pyxpp: read the table of codim-2 points and branch ends (XPPAUT 8.5) */
+int pyxpp_c2_count(void) { return nrows; }
+int pyxpp_c2_row(int k, int *ints, double *dbl, char *txt, double *u, int maxu)
+{
+  /* ints: type kind curve icp1 icp2 oneparam ibr lab nunst nstab rev nu
+     dbl:  p1 p2 per par[0..7]
+     txt:  type name (8) name1 (12) name2 (12) eig (72) = 104 bytes */
+  int i;
+  C2ROW *r;
+  if (k < 0 || k >= nrows) return -1;
+  r = &rows[k];
+  ints[0] = r->type; ints[1] = r->kind; ints[2] = r->curve; ints[3] = r->icp1; ints[4] = r->icp2;
+  ints[5] = r->oneparam; ints[6] = r->ibr; ints[7] = r->lab; ints[8] = r->nunst; ints[9] = r->nstab;
+  ints[10] = r->rev; ints[11] = r->nu;
+  dbl[0] = r->p1; dbl[1] = r->p2; dbl[2] = r->per;
+  for (i = 0; i < 8; i++) dbl[3 + i] = r->par[i];
+  memset(txt, 0, 104);
+  strncpy(txt, (r->type >= 0 && r->type < C2_NALL) ? c2_names[r->type] : "?", 7);
+  strncpy(txt + 8, r->name1, 11);
+  strncpy(txt + 20, r->name2, 11);
+  strncpy(txt + 32, r->eig, 71);
+  for (i = 0; i < r->nu && i < maxu; i++) u[i] = r->u ? r->u[i] : 0.0;
+  return 0;
+}
+"""}
 
 DEFINES = [
     "-DNOERRNO", "-DNON_UNIX_STDIO", "-DAUTO", "-DCVODE_YES", "-DHAVEDLL",
-    "-DMYSTR1=8.4", "-DMYSTR2=2",
+    "-DMYSTR1=8.5", "-DMYSTR2=2",
 ]
 
 
@@ -128,6 +160,9 @@ def apply_patches():
         idx = text.rfind("#include")
         idx = text.find("\n", idx) + 1
         p.write_text(text[:idx] + proto + text[idx:])
+    for fname, code in APPENDS.items():
+        p = SRC / fname
+        p.write_text(p.read_text(errors="replace") + code)
     (SRC / "nox11.c").write_text((CSRC / "nox11.c").read_text())
     (SRC / "headless.c").write_text((CSRC / "headless.c").read_text())
 

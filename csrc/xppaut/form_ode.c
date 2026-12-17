@@ -1,3 +1,4 @@
+#include "macros.h"
 #include "form_ode.h"
 #include "aniparse.h"
 
@@ -400,6 +401,7 @@ int get_eqn(fptr)
   NWiener=0;
   /*check_for_xpprc();  This is now done just once and in do_vis_env()
   */
+  macro_reset_file_defs();
   strcpy(options,"default.opt");
   add_var("t",0.0);
   /* plintf(" NEQ: "); */
@@ -421,6 +423,11 @@ int get_eqn(fptr)
     
     OldStyle=0;
     ConvertStyle=0;
+    /* the first line is read here, not by read_a_line(), so expand it too */
+    if(macro_process_line(bob,MAXEXPLEN-2)<0){
+      plintf("Error expanding macros in line: %s\n",bob);
+      exit(1);
+    }
     flag=do_new_parser(fptr,bob,0);
     if(flag<0) exit(0);
   }
@@ -2679,6 +2686,10 @@ void read_a_line(fp,s)
     if(ok==1)
       temp[ihat]=0;
     strcat(s,temp);
+  }
+  if(macro_process_line(s,MAXEXPLEN-2)<0){
+    plintf("Error expanding macros in line: %s\n",s);
+    exit(1);
   }
   n=strlen(s);
   /*  if((s[n-1]=='\n')||(s[n-1]=='\r'))

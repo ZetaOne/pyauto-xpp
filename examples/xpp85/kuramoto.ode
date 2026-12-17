@@ -1,0 +1,24 @@
+# Kuramoto model: N phase oscillators, all-to-all coupling k.
+#   th_j' = w_j + (k/N) sum_i sin(th_i - th_j)
+# N is a load-time macro (XPPAUT 8.4, 2 December 2026): Settings -> Options,
+# -D N=500, Enter. Everything follows it: the number of equations, the
+# sums, the 1/N, the spread of the frequencies and the animation.
+# The frequencies w_j are N evenly spaced quantiles of a Lorentzian of
+# width gam, so the oscillators lock when k > 2*gam (= 1 here), and then
+# the order parameter r = |mean of exp(i th)| settles near sqrt(1-2*gam/k)
+# (0.58 for k=1.5). The smaller N, the more r wobbles around that value.
+# Try:  Initialconds -> Go (r against t). Then Viewaxes -> Toon and, in the
+#       animation window, File -> load kuramoto.ani: the oscillators as dots
+#       on a circle, bunching up as they lock. Range k from 0.5 to 2 for
+#       the transition (or run the script kuramoto-sync.xps).
+#define N=50
+par k=1.5, gam=0.5
+th[0..$(N-1)]'=gam*tan(pi*(([j]+0.5)/$N-0.5)) + k*(sy*cos(th[j])-cx*sin(th[j]))
+init th[0..$(N-1)]=$(2*pi/N)*[j]
+# the mean field: cx + i sy = mean of exp(i th)
+cx=sum(0,$(N-1))of(cos(shift(th0,i')))/$N
+sy=sum(0,$(N-1))of(sin(shift(th0,i')))/$N
+aux r=sqrt(cx^2+sy^2)
+@ total=200, dt=0.05, bound=1e6, maxstor=20000
+@ xp=t, yp=r, xlo=0, xhi=200, ylo=0, yhi=1
+done

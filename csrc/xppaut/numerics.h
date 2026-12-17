@@ -29,6 +29,7 @@ void meth_dialog(void);
 void get_pmap_pars_com(int l);
 void get_method(void);
 void set_col_par_com(int i);
+void set_cell_size(void);
 void do_meth(void);
 void set_total(double total);
 void user_set_color_par(int flag,char *via,double lo,double hi);

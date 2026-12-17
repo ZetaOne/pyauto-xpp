@@ -723,6 +723,19 @@ EXPORT int pyxpp_auto_key(int ch) {
   });
 }
 EXPORT int pyxpp_auto_open(void) { GUARDED(if (Auto.exist == 0) do_auto_win()); }
+/* XPPAUT 8.5 finds codim-2 points (BT, CP, ZH, HH, GH) while it draws two-parameter curves in the
+   two-parameter view (add_point in auto_nox.c): draw the diagram once in that view, then put the
+   view back.  The table keeps what it found (points met again are not added twice). */
+EXPORT int pyxpp_c2_scan(void) {
+  GUARDED({
+    int keep = Auto.plot;
+    if (Auto.exist == 0) do_auto_win();
+    Auto.plot = 4;              /* P_P: parameter against parameter */
+    redraw_diagram();
+    Auto.plot = keep;
+    redraw_diagram();
+  });
+}
 
 /* set any @-option exactly as in an .ode file */
 EXPORT int pyxpp_set_option(const char *name, const char *value) {
@@ -775,6 +788,41 @@ EXPORT int pyxpp_equilibrium(double *x, double *er, double *em, int *ierr) {
        eigenvector step (for an unstable direction) does not make it "not found" */
     for (i = 0; i < NODE; i++) if (er[i] != er[i]) filled = 0;
     if (*ierr != 0 && filled) *ierr = 0;
+  });
+}
+
+/* XPPAUT 8.5: every equilibrium of a planar flow in the current 2D view (Sing pts > All 2D).
+   alleq.c (patched by build_lib.py) hands its roots to pyxpp_alleq_note; nothing is drawn. */
+int all_equilibria_2d(int, int, int, int, int *, int *, int *, char **);
+#define PYXPP_ALLEQ_MAX 200
+static double alleq_xy[2 * PYXPP_ALLEQ_MAX];
+static int alleq_n = 0, alleq_ax = 0, alleq_ay = 1;
+void pyxpp_alleq_note(int n, const double *xy, int ax, int ay) {
+  int i;
+  if (n > PYXPP_ALLEQ_MAX) n = PYXPP_ALLEQ_MAX;
+  for (i = 0; i < 2 * n; i++) alleq_xy[i] = xy[i];
+  alleq_n = n; alleq_ax = ax; alleq_ay = ay;
+}
+/* returns 0 (then *n roots in xy as x0 y0 x1 y1 ..., axes = indices of the x and y variables,
+   counts = stable, saddle, unstable as XPP classified them) or -1 with the reason in why */
+EXPORT int pyxpp_all_equilibria(double *xy, int maxn, int *n, int *axes, int *counts,
+                                char *why, int whylen) {
+  int i, ns = 0, nsd = 0, nu = 0, r = 0;
+  char *msg = NULL;
+  why[0] = 0;
+  alleq_n = 0;
+  GUARDED({
+    r = all_equilibria_2d(0, 0, 0, 0, &ns, &nsd, &nu, &msg);
+    if (r < 0) {
+      strncpy(why, msg ? msg : "All equilibria failed", whylen - 1);
+      why[whylen - 1] = 0;
+      *n = -1;
+    } else {
+      *n = alleq_n < maxn ? alleq_n : maxn;
+      for (i = 0; i < 2 * *n; i++) xy[i] = alleq_xy[i];
+      axes[0] = alleq_ax; axes[1] = alleq_ay;
+      counts[0] = ns; counts[1] = nsd; counts[2] = nu;
+    }
   });
 }
 

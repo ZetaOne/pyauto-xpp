@@ -1,0 +1,21 @@
+# A free rigid body (Euler's equations): angular momenta x, y, z about the
+# principal axes, moments of inertia i1 < i2 < i3. Three variables: the old
+# symplectic method needed pairs (x, v); Gauss-Legendre 4 (XPPAUT 8.4,
+# 2 December 2026) takes any number.
+# Both invariants are quadratic, and the method keeps them to rounding:
+#   c = x^2+y^2+z^2 (the length of the momentum), and the energy.
+# Try:  Initialconds -> Go: a tumbling body; rotation about the middle axis
+#       is unstable, so y flips sign again and again (tennis racket).
+#       Viewaxes -> 3D (x, y, z): the orbit stays on the sphere c = 1.
+#       Then nUmerics -> Method -> Runge-Kutta, dt 0.5, and Go: watch
+#       c and energy (Data window) creep away; Symplectic keeps them.
+par i1=1, i2=2, i3=3
+init x=0.05, y=0.99, z=0.1
+x'=(1/i3-1/i2)*y*z
+y'=(1/i1-1/i3)*z*x
+z'=(1/i2-1/i1)*x*y
+aux c=x^2+y^2+z^2
+aux energy=(x^2/i1+y^2/i2+z^2/i3)/2
+@ meth=ymp, dt=0.5, total=2000, bound=100, maxstor=50000
+@ xp=t, yp=y, xlo=0, xhi=200, ylo=-1.1, yhi=1.1
+done

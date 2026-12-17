@@ -1,0 +1,34 @@
+# Thick lines (new in XPPAUT 8.5): hh-thick-lines.ode sets  @ lw=3,lwa=4 .
+# 1. The phase plane (V, n) for four currents: nullclines and a trajectory
+#    from rest; the rest state loses stability and the cell starts to spike.
+# 2. Spiking: V against time at I = 10.
+# 3. AUTO: the rest state against I, its Hopf point, the spiking orbits.
+# Each step is saved as a picture (Files, or Save session).
+keys v 2                         # Viewaxes 2D: the phase plane
+ans X-axis=v|Y-axis=n|Xmin=-85|Ymin=0.2|Xmax=50|Ymax=0.8|Xlabel=V|Ylabel=n
+for cur in 0 4 8 15
+  set I=$cur;v=-65;n=.317
+  keys e                         # Erase
+  keys n n                       # Nullcline -> New: V (red) and n (green)
+  keys i g                       # a trajectory from rest, 3 pixels wide
+  msg "I = $cur: nullclines and a trajectory, drawn with lw=3"
+  shot hh-thick-nullclines-$cur.png
+  pause "Enter: the next current (Esc stops)"
+end
+keys v 2                         # V against time
+ans X-axis=t|Y-axis=v|Xmin=0|Ymin=-80|Xmax=100|Ymax=50|Xlabel=t (ms)|Ylabel=V (mV)
+set I=10;v=-65;n=.317
+keys e
+keys i g                         # spikes, drawn 3 pixels wide
+msg "Spiking at I = 10"
+shot hh-thick-spikes.png
+pause "Enter: AUTO, with lwa=4"
+set I=0;v=-65;n=.317
+keys i g i l i l                 # settle at rest (AUTO starts from the current state)
+keys f a                         # File -> Auto
+autokeys r s                     # the rest state against I: thick where stable
+auto goto HB 1                   # its Hopf point
+autokeys r p                     # the spiking orbits from it
+auto list
+shot auto hh-thick-auto.png
+msg "AUTO with lwa=4: Hopf at I = 8.82, spiking from the fold at I = 6.36; stable branches 4 pixels wide, the rest thinner. Pictures: hh-thick-*.png"

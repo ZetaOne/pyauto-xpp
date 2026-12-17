@@ -105,6 +105,7 @@ void add_ps_point(double *par, double per, double *uhigh, double *ulow, double *
 void auto_line(double x1i, double y1i, double x2i, double y2i);
 void add_point(double *par, double per, double *uhigh, double *ulow, double *ubar, double a, int type, int flag, int lab, int npar, int icp1, int icp2, int flag2,int icp3, int icp4, double *evr, double *evi);
 void get_bif_sym(char *at, int itp);
+void get_diag_sym(char *at, int itp, double per);
 void info_header(int flag2, int icp1, int icp2);
 void new_info(int ibr, int pt, char *ty, int lab, double *par, double norm, double u0, double per, int flag2, int icp1, int icp2);
 void traverse_out(DIAGRAM *d, int *ix, int *iy, int dodraw);

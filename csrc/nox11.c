@@ -125,6 +125,16 @@ int XResizeWindow(Display *d, Window w, unsigned int wd, unsigned int ht) {
   if (r) { r->wd = wd ? wd : 1; r->ht = ht ? ht : 1; }
   return 0;
 }
+int XMoveWindow(Display *d, Window w, int x, int y) {          /* XPPAUT 8.5: slider layout */
+  WinRec *r = find_win(w); (void)d;
+  if (r) { r->x = x; r->y = y; }
+  return 0;
+}
+int XUnmapWindow(Display *d, Window w) { (void)d; (void)w; return 0; }
+Status XGetWMNormalHints(Display *d, Window w, XSizeHints *h, long *s) {   /* 8.5: no hints */
+  (void)d; (void)w; (void)h; if (s) *s = 0; return 0;
+}
+void XSetWMNormalHints(Display *d, Window w, XSizeHints *h) { (void)d; (void)w; (void)h; }
 Status XGetGeometry(Display *d, Drawable dr, Window *root, int *x, int *y,
                     unsigned int *w, unsigned int *h, unsigned int *bw,
                     unsigned int *depth) {
@@ -229,6 +239,15 @@ Status XParseColor(Display *d, Colormap c, _Xconst char *spec, XColor *x) {
   x->flags = DoRed | DoGreen | DoBlue;
   return 1;
 }
+Status XAllocNamedColor(Display *d, Colormap c, _Xconst char *name, XColor *hw, XColor *exact) {
+  /* XPPAUT 8.5 (codim-2 table colours): "#rrggbb" is parsed, other names give black */
+  XColor x; x.red = x.green = x.blue = 0;
+  XParseColor(d, c, name, &x);
+  XAllocColor(d, c, &x);
+  if (hw) *hw = x;
+  if (exact) *exact = x;
+  return 1;
+}
 int XQueryColors(Display *d, Colormap c, XColor *x, int n) {
   int i; (void)d; (void)c;
   for (i = 0; i < n; i++) {
@@ -279,6 +298,7 @@ int XSetDashes(Display *d, GC g, int o, _Xconst char *l, int n) { (void)d; (void
 int XSetLineAttributes(Display *d, GC g, unsigned int w, int s, int c, int j) {
   (void)d; (void)g; (void)w; (void)s; (void)c; (void)j; return 0; }
 int XFlush(Display *d) { (void)d; return 0; }
+Bool XCheckMaskEvent(Display *d, long mask, XEvent *e) { (void)d; (void)mask; (void)e; return False; }   /* 8.5: no events */
 Bool XkbBell(Display *d, Window w, int p, Atom n) { (void)d; (void)w; (void)p; (void)n; return True; }
 
 XImage *XGetImage(Display *d, Drawable dr, int x, int y, unsigned int w, unsigned int h,

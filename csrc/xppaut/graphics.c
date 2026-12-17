@@ -42,6 +42,12 @@ extern int SCALEX,SCALEY,DCURX,DCURY,xor_flag;
 extern GRAPH graph[MAXPOP];
 extern GRAPH *MyGraph;
 extern GC gc_graph;
+extern int PlotLineWidth;
+extern int DefAxGrid,DefLabSize,DefTickSize;
+extern double DefXtick,DefYtick;
+extern char DefTickFmt[];
+extern double DefCellX,DefCellY;
+extern int DOING_AXES,DOING_BOX_AXES;
 
 int PS_Port=0;
 int DX_0,DY_0,D_WID,D_HGT;
@@ -296,6 +302,25 @@ void set_linestyle(ls)
   else set_line_style_x11(ls);
 }
 
+/* The width of the curves.  The axes are drawn with the width 0 whatever it is, and a curve is drawn as many short
+   separate segments, which is why a wide line is given round ends: with flat ends every corner would show a notch. */
+static int ThinLines=0;
+static int plot_line_width(void)
+{
+  if(DOING_AXES||DOING_BOX_AXES||ThinLines)return 0;
+  return PlotLineWidth;
+}
+
+/* the same as set_linestyle(), but always the thinnest line: for the frame, the title line and the like, which are not
+   curves */
+void set_linestyle_thin(ls)
+     int ls;
+{
+  ThinLines=1;
+  set_linestyle(ls);
+  ThinLines=0;
+}
+
 void set_line_style_x11(ls)
      int ls;
 {
@@ -323,12 +348,14 @@ void set_line_style_x11(ls)
      XSetDashes(display,gc_graph,0,dashes[ls],strlen(dashes[ls]));
    }
    set_color(0);
-   XSetLineAttributes(display,gc_graph,0,type,CapButt,JoinBevel);
+   XSetLineAttributes(display,gc_graph,plot_line_width(),type,
+		      (type==LineSolid&&plot_line_width()>0)?CapRound:CapButt,JoinBevel);
    return;
  }
  /* color system  */
   ls=ls%11;
-  XSetLineAttributes(display,gc_graph,0,LineSolid,CapButt,JoinBevel);
+  XSetLineAttributes(display,gc_graph,plot_line_width(),LineSolid,
+		     (plot_line_width()>0)?CapRound:CapButt,JoinBevel);
   set_color(colorline[ls]);
 }
     
@@ -705,6 +732,14 @@ int i;
     graph[i].ThreeDFlag=PLOT_3D;
     graph[i].TimeFlag=TIMPLOT;
     graph[i].ColorFlag=0;
+    graph[i].axgrid=DefAxGrid;
+    graph[i].lbsize=DefLabSize;
+    graph[i].tksize=DefTickSize;
+    graph[i].xtick=DefXtick;
+    graph[i].ytick=DefYtick;
+    strncpy(graph[i].tkfmt,DefTickFmt,15);graph[i].tkfmt[15]=0;
+    graph[i].cellx=DefCellX;
+    graph[i].celly=DefCellY;
     graph[i].grtype=AXES;
     graph[i].color_scale=1.0;
     graph[i].min_scale=0.0;
@@ -772,6 +807,14 @@ int i,l;
     graph[i].ThreeDFlag=graph[l].ThreeDFlag;
     graph[i].TimeFlag=graph[l].TimeFlag;
     graph[i].ColorFlag=graph[l].ColorFlag;
+    graph[i].axgrid=graph[l].axgrid;
+    graph[i].lbsize=graph[l].lbsize;
+    graph[i].tksize=graph[l].tksize;
+    graph[i].xtick=graph[l].xtick;
+    graph[i].ytick=graph[l].ytick;
+    strcpy(graph[i].tkfmt,graph[l].tkfmt);
+    graph[i].cellx=graph[l].cellx;
+    graph[i].celly=graph[l].celly;
     graph[i].grtype=graph[l].grtype;
     graph[i].color_scale=graph[l].color_scale;
     graph[i].min_scale=graph[l].min_scale;
@@ -1075,6 +1118,40 @@ float x1,y1;
    if((x1>x_right)||(x1<x_left)||(y1>y_top)||(y1<y_bottom))return; 
   scale_to_screen(x1,y1,&xp,&yp);
   point(xp,yp);
+}
+
+/* A rectangle of the size MyGraph->cellx by celly, in the units of the plot, centred on (x1,y1), filled with the current color: the point of
+   a curve drawn as a cell, so that a set of points on a grid fills the plot like an image.  The rectangle is cut at the edges of the plot.
+   Its edges are worked out from the plot's coordinates, and it is made one device unit larger, so that neighbours that touch have no gap
+   between them. */
+void cell_abs(x1,y1)
+     float x1,y1;
+{
+  double hx=0.5*MyGraph->cellx,hy=0.5*MyGraph->celly;
+  double xl=x1-hx,xr=x1+hx,yb=y1-hy,yt=y1+hy;
+  int i1,j1,i2,j2,left,top,w,h;
+  if(xr<XMin||xl>XMax||yt<YMin||yb>YMax)return;
+  if(xl<XMin)xl=XMin;
+  if(xr>XMax)xr=XMax;
+  if(yb<YMin)yb=YMin;
+  if(yt>YMax)yt=YMax;
+  scale_to_screen((float)xl,(float)yb,&i1,&j1);
+  scale_to_screen((float)xr,(float)yt,&i2,&j2);
+  left=(i1<i2)?i1:i2;
+  w=abs(i2-i1)+1;
+  h=abs(j2-j1)+1;
+  /* frect wants the upper left corner: the smaller y on the screen and in SVG, the larger one in PostScript */
+  if(DTop<DBottom)top=(j1<j2)?j1:j2;
+  else top=(j1>j2)?j1:j2;
+  frect(left,top,w,h);
+}
+
+/* the marker of a point of a curve: a rectangle if the window has a cell size, a point otherwise */
+void plot_marker_abs(x1,y1)
+     float x1,y1;
+{
+  if(MyGraph->cellx>0.0&&MyGraph->celly>0.0)cell_abs(x1,y1);
+  else point_abs(x1,y1);
 }
 
 void line_nabs(x1_out, y1_out, x2_out, y2_out)

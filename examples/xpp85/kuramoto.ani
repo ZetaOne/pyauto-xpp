@@ -1,0 +1,15 @@
+# kuramoto.ani -- for kuramoto.ode (Viewaxes -> Toon, then File in the
+# animation window, kuramoto.ani, then Go).
+# One dot per oscillator on the unit circle, coloured by its natural
+# frequency (red: slowest ... violet: fastest); the black hand is the mean
+# field (length r; the animation sees the variables and the fixed
+# quantities cx, sy, not aux, so r is computed here). The number of dots follows the model's N, a load-time
+# macro, so -D N=500 gives 500 dots with no change to this file.
+permanent
+ellip .5;.5;.4;.4;$black;1
+transient
+fcirc .5+.4*cos(th[0..$(N-1)]);.5+.4*sin(th[j]);.012;[j]/$N
+line .5;.5;.5+.4*cx;.5+.4*sy;$black;3
+settext 2;rom;$black
+vtext .03;.94;r=;sqrt(cx^2+sy^2)
+end

@@ -1,0 +1,13 @@
+# A passive cable of N compartments, current injected at the left end.
+# N is a load-time macro (XPPAUT 8.4, 2 December 2026): change it without
+# editing the file, in Settings -> Options, e.g.  -D N=200  then Enter.
+# $N and $(expr) are replaced before XPP reads each line.
+#define N=50
+par d=4, i0=1
+v0'=-v0+d*(v1-v0)+i0
+v[1..$(N-2)]'=-v[j]+d*(v[j+1]-2*v[j]+v[j-1])
+v$(N-1)'=-v$(N-1)+d*(v$(N-2)-v$(N-1))
+aux vend=v$(N-1)
+@ total=20, dt=0.05, bound=1000, maxstor=100000
+@ xp=t, yp=v0, xlo=0, xhi=20, ylo=0, yhi=0.6
+done

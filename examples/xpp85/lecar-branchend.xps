@@ -1,0 +1,25 @@
+# New in XPPAUT 8.5: when a branch of periodic orbits ends with its period
+# growing without bound, AUTO says why: a SNIC (the orbit runs into a
+# saddle-node) or a homoclinic orbit (it runs into a saddle). Its message
+# is in XPP's output (Settings -> Output -> Side panel).
+# 1. phi = 0.333: the firing branch ends at a SNIC
+set iapp=-0.1;phi=0.333
+keys i g i l i l           # settle at rest
+keys f a                   # File -> Auto
+autokeys r s               # steady states: folds and a Hopf point
+auto goto HB 1
+autokeys r p               # periodic orbits from the Hopf point
+auto list
+shot auto branchend-snic.png
+pause "phi = 0.333: a SNIC (see XPP's output). Enter: phi = 1.15"
+# 2. phi = 1.15: the same branch now ends at a homoclinic orbit
+autokeys f r               # File -> Reset diagram
+ans y
+set iapp=-0.1;phi=1.15
+keys i g i l i l
+autokeys r s
+auto goto HB 1
+autokeys r p
+auto list
+shot auto branchend-homoclinic.png
+msg "phi = 1.15: a homoclinic orbit; its saddle is loaded for Run -> Homoclinic"

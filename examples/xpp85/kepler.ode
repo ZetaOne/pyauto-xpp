@@ -1,0 +1,23 @@
+# Kepler orbit (a planet around the sun): a test of the symplectic method.
+# XPPAUT 8.4 (2 December 2026): Symplectic is now Gauss-Legendre of order 4,
+# fixed step. It keeps the energy and the shape of the orbit over hundreds
+# of orbits (about 320 here), where an ordinary method drifts.
+#
+# Try:  Initialconds -> Go. The orbit is an ellipse traced over and over.
+#       Viewaxes -> 2D: t against energy (xlo 0, xhi 2000, ylo -0.52,
+#       yhi -0.48) shows energy staying at -0.5.
+#       Then nUmerics -> Method -> Runge-Kutta (same dt) and Go again:
+#       the energy drifts down and the ellipse slowly shrinks.
+#       (In a file: meth=ymp; only the first letter counts, s is Stiff.)
+#       nUmerics -> Method -> sYmplectic also asks for its tolerance and
+#       maximum iterations (GL4 tolerance, GL4 max iter).
+init x=0.4, y=0, u=0, v=2
+x'=u
+y'=v
+u'=-x/(x^2+y^2)^1.5
+v'=-y/(x^2+y^2)^1.5
+aux energy=(u^2+v^2)/2-1/sqrt(x^2+y^2)
+aux angmom=x*v-y*u
+@ meth=ymp, dt=0.05, total=2000, bound=1000, maxstor=50000
+@ xp=x, yp=y, xlo=-2, xhi=1, ylo=-1.5, yhi=1.5
+done

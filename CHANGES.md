@@ -4,6 +4,47 @@ This folder starts from pyxpp by Youngmin Park
 (https://github.com/youngmp/pyxpp, GPL-2.0-or-later; copy in
 `../resources/pyxpp`). The Python import name is still `pyxpp` for now.
 
+## 2026-12-17 (v0.9.0): XPPAUT 8.5 of 15 December
+
+- **XPP source: 8.5 of 15 Dec 2026** (from 8.4 of 25 Nov), merged three ways as before (base:
+  the 25 Nov tarball; pyauto-xpp's changes kept). New files: `macros.c`, `codim2.c`,
+  `branchend.c`, `alleq.c`, `auto_syms.h`; `stdfix.h` left out as before. XPP reports 8.5.
+- **Macros** (2 Dec): `#define N=50`, `$N`, `$(N-1)` in .ode files;
+  `pyxpp.load(path, defines={"N": 80})` is XPP's `-D N=80`.
+- **Gauss-Legendre** (2 Dec): Symplectic is the order-4 Gauss-Legendre method for any
+  dimension. `meth="gl4"` (or "gauss-legendre", "symplectic"); `gl4tol=`, `gl4maxiter=` in
+  `m.set()`.
+- **All equilibria** (7 Dec): `m.all_equilibria(x=, y=, xlo=, ...)`: every equilibrium of a
+  planar flow in the window (Sing pts > All 2D), sorted by x, each with eigenvalues.
+  `Equilibrium.kind` is stable, saddle or unstable.
+- **Codim-2 table and branch ends** (7 Dec): `m.auto.codim2()` returns XPP's table
+  (`Codim2Point`): BT, CP, ZH, HH and GH points found on two-parameter fold and Hopf curves;
+  and SNIC, HOM and LPO rows that say how a branch of periodic orbits ends.
+  `m.auto.branch_ends()` gives only those. XPP finds the codim-2 points while it draws the
+  two-parameter view, so `codim2()` draws the diagram once in that view.
+- **Par2 Min / Par2 Max** (15 Dec): `m.auto.numerics(par2min=, par2max=)` (and
+  `@ par2min, par2max`) stop a two-parameter curve; both are in `m.auto.settings`.
+- **CF**: folds of periodic orbits are now labelled CF, as in XPP 8.5 (`Point.type`).
+  `special("LP")` still gives every fold, so existing scripts work; `special("CF")` gives
+  the folds of orbits only, and `Point.fold` is true at either. Code that tests
+  `p.type == "LP"` on periodic points has to test "CF".
+- **PDF** (10 Dec): `m.save_plot("fig.pdf")` saves XPP's graph as PDF (.ps and .svg work
+  too). The new @ options `grid, xtick, ytick, tickfmt, labsize, ticksize, lw, lwa, cellx,
+  celly` go through `m.set()`.
+- Sliders (up to 18), the parameter box and the Grab table belong to XPP's windows; nothing to
+  add headless (`m.auto.diagram.labeled()` is the grab table).
+- Examples: `examples/xpp85/` holds the new example files from the 8.4/8.5 releases (lecar,
+  wc, hh-grabtable, cable with macros, kepler and rigidbody for Gauss-Legendre, kuramoto,
+  grid-pdf, cells-image, thick lines) with their .xps scripts for the X11 version.
+- Build: no-op Xlib stubs for the calls 8.5 adds (`XMoveWindow`, `XUnmapWindow`,
+  `XGet/SetWMNormalHints`, `XAllocNamedColor`, `XCheckMaskEvent`); `build_lib.py` can append
+  code to an XPP file (`APPENDS`, used to read the static codim-2 table) and patches `alleq.c`
+  to hand its roots to Python.
+- Note: for a two-parameter run from a Hopf point, choose the second parameter
+  (`m.auto.parameters("I", "gk")`) before the one-parameter run. Chosen afterwards, AUTO
+  keeps the second parameter fixed (as in 8.4).
+- Tests: 64 (8 new).
+
 ## 2026-11-29 (v0.8.1): the editor opens the books' files
 
 - **"Open in editor" from the books' sites**: the editor opens XPP files, scripts and notebooks from

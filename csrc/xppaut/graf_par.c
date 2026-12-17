@@ -197,8 +197,9 @@ void axes_opts()
 {
   static char *n[]={"X-origin","Y-origin","Z-origin",
 		   "X-org(1=on)","Y-org(1=on)","Z-org(1=on",
-		    "PSFontSize"};
-  char values[7][MAX_LEN_SBOX];
+		    "PSFontSize","Label size","Tick-no size","X tick space","Y tick space",
+		    "Number fmt","Grid (1/0)"};
+  char values[13][MAX_LEN_SBOX];
   int status;
   sprintf(values[0],"%g",MyGraph->xorg);
   sprintf(values[1],"%g",MyGraph->yorg);
@@ -207,7 +208,13 @@ void axes_opts()
   sprintf(values[4],"%d",MyGraph->yorgflag);
   sprintf(values[5],"%d",MyGraph->zorgflag);
   sprintf(values[6],"%d",PS_FONTSIZE);
-  status=do_string_box(7,7,1,"Axes options",n,values,25);
+  sprintf(values[7],"%d",MyGraph->lbsize);
+  sprintf(values[8],"%d",MyGraph->tksize);
+  sprintf(values[9],"%g",MyGraph->xtick);
+  sprintf(values[10],"%g",MyGraph->ytick);
+  sprintf(values[11],"%s",MyGraph->tkfmt);
+  sprintf(values[12],"%d",MyGraph->axgrid);
+  status=do_string_box(13,7,2,"Axes options",n,values,25);
  if(status!=0){
    MyGraph->xorg=atof(values[0]);
    MyGraph->yorg=atof(values[1]);
@@ -216,6 +223,20 @@ void axes_opts()
    MyGraph->yorgflag=atoi(values[4]);
    MyGraph->zorgflag=atoi(values[5]);
    PS_FONTSIZE=atoi(values[6]);
+   /* sizes 0-4 are those of Text (8, 10, 14, 18, 24 points); -1 keeps the standard size; tick spacing 0 is automatic */
+   MyGraph->lbsize=atoi(values[7]);
+   if(MyGraph->lbsize>4)MyGraph->lbsize=4;
+   if(MyGraph->lbsize<-1)MyGraph->lbsize=-1;
+   MyGraph->tksize=atoi(values[8]);
+   if(MyGraph->tksize>4)MyGraph->tksize=4;
+   if(MyGraph->tksize<-1)MyGraph->tksize=-1;
+   MyGraph->xtick=atof(values[9]);
+   if(MyGraph->xtick<0.0)MyGraph->xtick=0.0;
+   MyGraph->ytick=atof(values[10]);
+   if(MyGraph->ytick<0.0)MyGraph->ytick=0.0;
+   strncpy(MyGraph->tkfmt,values[11],15);
+   MyGraph->tkfmt[15]=0;
+   MyGraph->axgrid=(atoi(values[12])!=0);
    redraw_the_graph();
  }
    
@@ -1105,23 +1126,28 @@ void new_curve()
   
  }  
 
+/* 1 if the picture is to be written as a PDF file (the file name then ends in .pdf), 0 for Postscript */
+int PS_AsPdf=0;
+
 int ps_options()
 {
-  static char *nn[]={"BW-0/Color-1","Land(0)/Port(1)","Axes fontsize","Font","Linewidth"};
+  static char *nn[]={"BW-0/Color-1","Land(0)/Port(1)","Axes fontsize","Font","Linewidth","ps(0)/pdf(1)"};
  int status;
- char values[5][MAX_LEN_SBOX];
+ char values[6][MAX_LEN_SBOX];
  sprintf(values[0],"%d",PS_Color);
  sprintf(values[1],"%d",PS_Port);
  sprintf(values[2],"%d",PS_FONTSIZE);
  sprintf(values[3],"%s",PS_FONT);
  sprintf(values[4],"%g",PS_LW);
- status=do_string_box(5,5,1,"Postscript parameters",nn,values,25);
+ sprintf(values[5],"%d",PS_AsPdf);
+ status=do_string_box(6,6,1,"Postscript parameters",nn,values,25);
  if(status!=0){
          PS_Color=atoi(values[0]);
 	 PS_Port=atoi(values[1]);
 	 PS_FONTSIZE=atoi(values[2]);
 	 PS_LW=atof(values[4]);
          sprintf(PS_FONT,"%s",values[3]);
+	 PS_AsPdf=(atoi(values[5])!=0);
  }
  return status;
 } 
@@ -1135,9 +1161,9 @@ void create_ps()
   if(status==0) return;
   /* the file name must be set before the selector shows it (it used to be set
      just before the options were applied; left unset it starts as garbage) */
-  sprintf(filename,"%s.ps",this_file);
+  sprintf(filename,"%s.%s",this_file,PS_AsPdf?"pdf":"ps");
   ping();
-  if(!file_selector("Print postscript",filename,"*.ps"))return;
+  if(!file_selector(PS_AsPdf?"Print pdf":"Print postscript",filename,PS_AsPdf?"*.pdf":"*.ps"))return;
   if(ps_init(filename,PS_Color)){
 	   ps_restore(); 
 	   ping();
@@ -1176,6 +1202,13 @@ void dump_ps(int i)
      }   
       
    if (strcmp(PlotFormat,"ps")==0)
+   {
+     if(ps_init(filename,PS_Color))
+     {
+       ps_restore();
+     }
+   }
+   else if (strcmp(PlotFormat,"pdf")==0)    /* the name ends in .pdf, so ps_init writes a PDF file */
    {
      if(ps_init(filename,PS_Color))
      {
@@ -1469,7 +1502,7 @@ Window w;
 	}
 	else {
 	  if(type==0)
-	  point_abs(xpl,ypl);
+	  plot_marker_abs(xpl,ypl);
 	else
 	  point_3d(xpl,ypl,zpl);
 	}

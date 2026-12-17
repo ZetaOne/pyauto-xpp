@@ -132,7 +132,7 @@ def test_auto_steady_state_and_hopf(lecar):
     po = a.run(grab=hb.label, choice="periodic", dsmax=0.05, nmax=400)
     assert all(p.periodic for p in po)
     # cycles fold at iapp ~ 0.242 (subcritical Hopf)
-    assert any(p.type == "LP" and abs(p.x - 0.2420) < 1e-3 for p in po)
+    assert any(p.type == "CF" and abs(p.x - 0.2420) < 1e-3 for p in po)
     assert len(a.diagram) == len(br) + len(po)
 
 
@@ -592,3 +592,116 @@ def test_map_zero_change_curves_and_cobweb():
     assert abs(x0) < 1e-9 and abs(m0 - 3.2) < 1e-6
     assert abs(x1 - (1 - 1 / 3.2)) < 1e-12 and abs(m1 - (2 - 3.2)) < 1e-6
     assert d["orbit"].shape == (41, 2)
+
+
+# --- XPPAUT 8.4 (2 Dec) and 8.5 (15 Dec) ------------------------------------------
+XPP85 = HERE.parent / "examples" / "xpp85"
+
+
+def test_macros_defines():
+    m = pyxpp.load(XPP85 / "cable.ode")
+    assert len(m.vars) == 50 and m.vars[-1].lower() == "v49"
+    m.close()
+    m = pyxpp.load(XPP85 / "cable.ode", defines={"N": 80})
+    assert len(m.vars) == 80 and m.vars[-1].lower() == "v79"
+    m.close()
+
+
+def test_gauss_legendre_keeps_energy():
+    m = pyxpp.load(XPP85 / "kepler.ode")
+    m.set(meth="gl4", gl4tol=1e-12, gl4maxiter=50, total=500)
+    assert m.numerics["meth"] == "ymp"
+    e = m.run()["energy"]
+    m.set(meth="rk4")
+    e_rk = m.run()["energy"]
+    assert np.ptp(e) < 1e-4 < np.ptp(e_rk)
+    m.close()
+
+
+def test_all_equilibria_lecar():
+    m = pyxpp.load(XPP85 / "lecar.ode")
+    m.pars["iapp"] = 0
+    eqs = m.all_equilibria()
+    assert [e.kind for e in eqs] == ["stable", "saddle", "unstable"]
+    v = [e.x[m.vars[0]] for e in eqs]
+    assert v == sorted(v) and abs(v[0] + 0.4956) < 1e-3
+    m.pars["iapp"] = 0.1                      # past the fold: one left
+    assert [e.kind for e in m.all_equilibria()] == ["unstable"]
+    m.close()
+
+
+def test_all_equilibria_needs_planar():
+    m = pyxpp.load(XPP85 / "kepler.ode")
+    with pytest.raises(pyxpp.XPPError):
+        m.all_equilibria()
+    m.close()
+
+
+def test_cycle_fold_cf_and_snic_end():
+    m = pyxpp.load(XPP85 / "lecar.ode")
+    m.set(iapp=-0.1, phi=0.333, total=200)
+    m.run()
+    m.set(**m.last_state())
+    a = m.auto
+    a.run(param="iapp", start="steady")
+    hb = a.diagram.special("HB")[0]
+    a.run(grab=hb.label, choice="periodic")
+    cf = a.diagram.special("CF")
+    assert len(cf) == 1 and abs(cf[0].x - 0.242) < 1e-3 and cf[0].fold
+    assert cf[0].index in [p.index for p in a.diagram.special("LP")]   # "LP" still means every fold
+    assert not any(p.periodic for p in a.diagram.points if p.type == "LP")
+    ends = a.branch_ends()
+    assert ends and ends[0].type == "SNIC" and abs(ends[0].value - 0.0833) < 1e-3
+    m.close()
+
+
+def test_codim2_table_wilson_cowan():
+    m = pyxpp.load(XPP85 / "wc.ode")
+    m.set(ie0=-2, ii0=0, u=.1, v=.05, total=200)
+    m.run()
+    m.set(**m.last_state())
+    a = m.auto
+    a.parameters("ie0", "ii0")
+    a.numerics(suppbp=1)
+    a.run(param="ie0", start="steady")
+    hb = a.diagram.special("HB")[0]
+    a.numerics(nmax=300, dsmax=0.02)
+    a.run(grab=hb.label, choice="two param", ds=0.02)
+    a.run(grab=hb.label, choice="two param", ds=-0.02)
+    lp = sorted([p for p in a.diagram.special("LP") if p.branch == hb.branch], key=lambda p: p.x)[0]
+    a.run(grab=lp.label, ds=0.01)
+    a.run(grab=lp.label, ds=-0.01)
+    rows = {c.type: c for c in a.codim2()}
+    assert {"GH", "CP", "BT"} <= set(rows)
+    assert rows["GH"].curve == "HB" and abs(rows["GH"].value - 5.604) < 1e-2
+    assert rows["BT"].curve == "LP" and rows["BT"].param2 == "ii0"
+    m.close()
+
+
+def test_par2_bounds_stop_two_parameter_curve():
+    m = pyxpp.load(XPP85 / "hh-grabtable.ode")
+    a = m.auto
+    assert (a.settings["par2min"], a.settings["par2max"]) == (30, 42)   # @ par2min, par2max
+    m.set(total=300)
+    m.run()
+    m.set(**m.last_state())
+    a.parameters("I", "gk")
+    a.numerics(suppbp=1)
+    a.run(param="I", start="steady")
+    hb = a.diagram.special("HB")[0]
+    up = a.run(grab=hb.label, choice="two param", ds=0.02)
+    down = a.run(grab=hb.label, choice="two param", ds=-0.02)
+    assert abs(max(p.par["gk"] for p in up) - 42) < 1e-4
+    assert abs(min(p.par["gk"] for p in down) - 30) < 1e-4
+    a.numerics(par2min=0, par2max=0)
+    assert a.settings["par2max"] == 0
+    m.close()
+
+
+def test_save_plot_pdf():
+    m = pyxpp.load(XPP85 / "grid-pdf.ode")
+    m.run()
+    p = m.save_plot("grid.pdf")
+    assert p.read_bytes()[:5] == b"%PDF-"
+    assert m.save_plot("grid.svg").stat().st_size > 1000
+    m.close()

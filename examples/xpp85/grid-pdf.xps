@@ -1,0 +1,12 @@
+# grid-pdf.xps (with grid-pdf.ode): a grid at the ticks, then the same
+# picture as PDF, SVG and PNG.
+keys i g                         # the orbit, on a grid of 1 by 0.5
+msg "Grid at the ticks (@ grid=1, xtick=1, ytick=0.5, tickfmt=%.1f)"
+shot grid-pdf.pdf                # PDF (new): opens in any PDF viewer
+shot grid-pdf.svg
+shot grid-pdf.png
+pause "Enter: a stronger forcing"
+set a=1.0
+keys e i g
+shot grid-pdf-strong.pdf
+msg "Saved grid-pdf.pdf, grid-pdf.svg, grid-pdf.png and grid-pdf-strong.pdf"

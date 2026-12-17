@@ -1,0 +1,11 @@
+# Synchronisation in the Kuramoto model (kuramoto.ode): the order parameter
+# r against t for coupling k below and above the threshold 2*gam = 1.
+# Works at any size: start the model with -D N=... first (Settings -> Options).
+for k in 0.5 1 1.5 2
+  set k=$k
+  keys i g                     # Initialconds -> Go
+  msg "k = $k: r settles near sqrt(1-1/k) above k = 1 (0 below, up to wobble)"
+  shot kuramoto-k$k.png
+  pause "Enter: the next k"
+end
+msg "Done. Viewaxes -> Toon, then File -> kuramoto.ani in the animation window shows the oscillators"

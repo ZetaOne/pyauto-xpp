@@ -1,0 +1,33 @@
+# New in XPPAUT 8.5 (update of 15 December 2026), in AUTO, on the reduced
+# Hodgkin-Huxley neuron (hh-grabtable.ode):
+#  - the fold of the spiking orbits is labelled CF
+#  - File -> Grab table: all labelled points; click a row to grab that point
+#  - Numerics -> Par2 Min / Par2 Max: bounds of the second parameter
+# 1. One parameter (I): the rest state, its Hopf point, the spiking orbits
+keys i g i l i l           # settle at rest (AUTO starts from the current state)
+keys f a                   # File -> Auto
+autokeys r s               # Run -> Steady state: the Hopf point HB at I = 8.82
+auto goto HB 1
+autokeys n                 # Numerics: SuppBP=1 (no branch points on the orbits)
+ans SuppBP=1
+autokeys r p               # Run -> Periodic: the spiking orbits turn at CF, I = 6.36
+auto list
+autokeys f g               # File -> Grab table
+pause "Grab table: click a row to grab that point. Enter: two parameters"
+# 2. Two parameters (I, gk): the Hopf curve, with gk kept in [30, 42]
+auto goto HB 1
+autokeys p                 # Parameter: the second parameter is gk
+ans Par1=I|Par2=gk
+autokeys n                 # Numerics: Par2 Min and Par2 Max (set in the .ode too)
+ans Par2 Min=30|Par2 Max=42|Ds=0.02
+autokeys a t               # Axes -> Two par (gk against I)
+ans Xmin=0|Xmax=20|Ymin=25|Ymax=45
+auto goto HB 1
+autokeys r t               # Run -> Two Param, one way ...
+auto goto HB 1
+autokeys n
+ans Ds=-0.02
+autokeys r t               # ... and the other way
+auto list
+autokeys f g               # the Grab table again, with the ends of the Hopf curve
+msg "The Hopf curve stops where gk reaches Par2 Min (30) and Par2 Max (42)"
