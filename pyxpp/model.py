@@ -778,11 +778,15 @@ class Model:
         """Save XPP's main graph as drawn: .pdf (new in XPPAUT 8.5), .ps / .eps, or .svg.
         The @ options grid, xtick, ytick, tickfmt, labsize, ticksize, lw (XPPAUT 8.5)
         change how it looks; set them with set()."""
-        path = Path(path).resolve()
+        # absolute, also for a file that does not exist yet (Path.resolve() leaves such a
+        # path relative on Windows before Python 3.10, and XPP works in its own folder)
+        path = Path(os.path.abspath(path))
         if path.suffix.lower() == ".svg":
             self.buttons.graphic_stuff.svg(str(path))
         else:
-            self.buttons.graphic_stuff.postscript({"BW-0/Color-1": 1 if color else 0}, str(path))
+            pdf = 1 if path.suffix.lower() == ".pdf" else 0
+            self.buttons.graphic_stuff.postscript({"BW-0/Color-1": 1 if color else 0, "ps(0)/pdf(1)": pdf},
+                                                  str(path))
         if not path.exists():
             raise XPPError(f"XPP did not write {path}")
         return path

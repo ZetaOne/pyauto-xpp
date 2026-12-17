@@ -4,6 +4,15 @@ This folder starts from pyxpp by Youngmin Park
 (https://github.com/youngmp/pyxpp, GPL-2.0-or-later; copy in
 `../resources/pyxpp`). The Python import name is still `pyxpp` for now.
 
+## 2026-12-17 (v0.9.1): v0.9.0 with its wheels
+
+- v0.9.0's wheels were not published: two tests failed on the build machines. Fixed:
+  `save_plot()` (and the SVG helpers in `pyxpp.plot`) give XPP an absolute path also on
+  Windows with Python 3.9, where `Path.resolve()` leaves a file that does not exist yet
+  relative; `save_plot("x.pdf")` also sets the dialog's ps(0)/pdf(1) field. The fold-of-orbits
+  test accepts the extra CF labels AUTO may put near the end of a branch (Linux x86_64).
+- Otherwise as v0.9.0 (below).
+
 ## 2026-12-17 (v0.9.0): XPPAUT 8.5 of 15 December
 
 - **XPP source: 8.5 of 15 Dec 2026** (from 8.4 of 25 Nov), merged three ways as before (base:

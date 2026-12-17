@@ -16,6 +16,7 @@ about 0.5-1 pixel.
 """
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 
@@ -64,7 +65,7 @@ def xpp_graph(m, var, lim, path):
     m.buttons.graphic_stuff.remove_all()   # only the main curve (a file may add more with nplot)
     m.press("r")                       # Restore: redraw from the stored data
     path = Path(path)
-    rel = path.resolve()
+    rel = Path(os.path.abspath(path))
     m.buttons.graphic_stuff.svg(str(rel))
     if not path.exists():
         raise RuntimeError(f"XPP did not write {path}")
@@ -205,7 +206,7 @@ def xpp_graph2d(m, x, y, path, xlim=None, ylim=None, tr=None):
     m.view(x=x, y=y, xlo=xlo, xhi=xhi, ylo=ylo, yhi=yhi)
     m.buttons.graphic_stuff.remove_all()
     m.press("r")
-    m.buttons.graphic_stuff.svg(str(Path(path).resolve()))
+    m.buttons.graphic_stuff.svg(os.path.abspath(path))
     return Path(path)
 
 
@@ -218,7 +219,7 @@ def xpp_graph3d(m, x, y, z, path, tr=None):
     m._press_main(["v", "3"], (d,))
     m.buttons.graphic_stuff.remove_all()
     m.press("r")
-    m.buttons.graphic_stuff.svg(str(Path(path).resolve()))
+    m.buttons.graphic_stuff.svg(os.path.abspath(path))
     return Path(path)
 
 
