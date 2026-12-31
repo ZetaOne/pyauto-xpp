@@ -9,7 +9,7 @@
 set iapp=-0.1;phi=0.333
 keys i g i l i l           # settle at rest
 keys f a                   # File -> Auto
-autokeys r s               # Run -> Steady state: LP 2, LP 3, HB 4
+autokeys r s               # Run -> Steady state: LP 2, LP 3, HB 4 (and back to iapp = -0.2)
 auto goto HB 1
 autokeys r p               # Run -> Periodic: the fold of cycles is CF
 auto list
@@ -24,11 +24,8 @@ ans Par2 Min=0.2|Par2 Max=0.6|Nmax=400
 autokeys a t               # Axes -> Two par (phi against iapp)
 ans Xmin=-0.1|Xmax=0.5|Ymin=0.1|Ymax=0.7
 auto goto HB 1
-autokeys r t               # Run -> Two Param, one way: stops at phi = 0.2
-auto goto HB 1
-autokeys n
-ans Ds=-0.02
-autokeys r t               # ... and the other way: stops at phi = 0.6
+autokeys r t               # Run -> Two Param, both ways (Both dirs, on by default
+                           # since 29 December): stops at phi = 0.2 and phi = 0.6
 auto list
-autokeys f g               # the Grab table again: now with the new points 8 and 9
-msg "The Hopf curve stops where phi reaches Par2 Min (0.2, point 8) and Par2 Max (0.6, point 9)"
+autokeys f g               # the Grab table again: now with the new points 10 and 11
+msg "The Hopf curve stops where phi reaches Par2 Min (0.2, point 10) and Par2 Max (0.6, point 11)"

@@ -564,15 +564,14 @@ class Explorer(W.VBox):
         self.start_eq = start
         par, lo, hi = self.apar.value, self.pmin.value, self.pmax.value
         ds, dsmax = self._steps(hi - lo)
-        parts = []
-        for sign in (1, -1):
-            self.m.auto.reset()
-            self.m.pars.update(keep)
-            self.m.set(**{k.lower(): v for k, v in start.items()})
-            self.m.run(total=1e-4, keep=False)
-            d = self.m.auto.run(par, start="steady", ds=sign * ds, dsmax=dsmax, dsmin=1e-7,
-                                parmin=lo, parmax=hi, nmax=4000, npr=4000)
-            parts.append(d)
+        self.m.auto.reset()
+        self.m.pars.update(keep)
+        self.m.set(**{k.lower(): v for k, v in start.items()})
+        self.m.run(total=1e-4, keep=False)
+        # one run goes both ways from the start (Both dirs, on by default since XPPAUT 8.6)
+        d = self.m.auto.run(par, start="steady", ds=ds, dsmax=dsmax, dsmin=1e-7,
+                            parmin=lo, parmax=hi, nmax=4000, npr=4000, bothdir=1)
+        parts = d.branches()
         self.m.pars.update(keep)
         self.parts = [("eq", d) for d in parts]
         self._draw_bif()
@@ -674,12 +673,15 @@ class Explorer(W.VBox):
         num = dict(param2=par2, nmax=2000, dsmax=dsmax, parmin=lo, parmax=hi)
         ch = dict(choice="two param") if kind == "HB" else {}
         c1 = self.m.auto.run(grab=p.label, ds=ds, **ch, **num)
-        c2 = self.m.auto.run(grab=p.label, ds=-ds, **ch)
-        gh = (self.m.auto.gh_points(c1) + self.m.auto.gh_points(c2)) if kind == "HB" else []
+        if self.m.auto.settings.get("bothdir"):
+            curves = c1.branches()       # XPPAUT 8.6: one run already went both ways (Both dirs)
+        else:
+            curves = [c1, self.m.auto.run(grab=p.label, ds=-ds, **ch)]
+        gh = [g for c in curves for g in self.m.auto.gh_points(c)] if kind == "HB" else []
         self.m.pars.update(keep)
         with self.bif2.batch_update():
             self.bif2.data = []
-            for c in (c1, c2):
+            for c in curves:
                 self.bif2.add_scatter(x=[q.x for q in c], y=[q.par[par2] for q in c], mode="lines",
                                       line=dict(color="#dc2626" if kind == "HB" else "#2563eb"), showlegend=False)
             for g in gh:
@@ -690,9 +692,9 @@ class Explorer(W.VBox):
                                     xaxis_range=[self.pmin.value, self.pmax.value],
                                     yaxis_range=[self.p2min.value, self.p2max.value])
         self.auto_msg.value = (f"<pre style='font-size:12px'>{kind} curve in ({self.apar.value}, {par2}): "
-                               f"{len(c1) + len(c2)} points"
+                               f"{sum(len(c) for c in curves)} points"
                                + "".join(f"\nGH at {g['par']:.5g}, {g['par2']:.5g}" for g in gh) + "</pre>")
-        return [c1, c2], gh
+        return curves, gh
 
 
 def orbit_diagram(mb, par, values, var, transient=500, keep=200, ics=None):

@@ -43,6 +43,21 @@ extern GRAPH *MyGraph;
 extern int (*rhs)();
 void err_msg(char *string);
 int plintf(char *fmt, ...);
+
+/* When AUTO asks for the period (periodic_ic_for_auto, at the end of this file) the messages are notes in the terminal and not message boxes: a box would
+   stop a script, and the start of a run is not an error, since AUTO can go on with the stored orbit as it is. */
+static int pic_quiet = 0;      /* 1: notes instead of boxes */
+static int pic_auto = 0;       /* 1: if the x-axis is not a state variable, take the first one for the phase */
+static void pic_err(char *s)
+{
+  if (pic_quiet) {
+    if (strncmp(s, "Periodic: ", 10) == 0) s += 10;     /* the note says "periodic start" already */
+    printf("AUTO: periodic start: %s; the stored orbit is used as it is\n", s);
+    fflush(stdout);
+  }
+  else (err_msg)(s);
+}
+#define err_msg(s) pic_err(s)
 void ping(void);
 int script_is_active(void);
 
@@ -265,6 +280,7 @@ int periodic_ic_prepare(void)
 
   /* the variable that sets the phase: the x-axis variable, or in a time plot the plotted one */
   iv = MyGraph->xv[0] > 0 ? MyGraph->xv[0] - 1 : MyGraph->yv[0] - 1;
+  if (pic_auto && (iv < 0 || iv >= n)) iv = 0;
   if (iv < 0 || iv >= n) {
     err_msg("Periodic: put a state variable on the x-axis (or plot one against time)");
     return 0;
@@ -505,5 +521,64 @@ int periodic_ic_prepare(void)
 
   free(xe); free(fe); free(amp); free(scl); free(wk); free(wk2);
   pic_free(&W);
+  return 1;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------------------------------
+   For AUTO.  Run, Periodic (and the script line auto orbit) start from the orbit that has just been integrated, and AUTO takes the whole of it as one
+   period.  So the orbit has to be one period, and closed.  This finds the period and the orbit as (I)nitialconds (P)eriodic does and puts them in
+   initial conditions and Total; the caller then integrates the period (as (G)o does), and the stored orbit is one cycle starting at the maximum.
+   It returns 1 if that was done.  It returns 0, and leaves the initial conditions, Total and the transient as they were, if it cannot: the system
+   is of a kind that this does not work for, the orbit has not settled onto a stable cycle, or the cycle that was found is not the one in the stored
+   data (the return map can only find a stable cycle, so for the orbit of an unstable cycle that was integrated by hand it could end on another one);
+   AUTO then goes on with the stored orbit as it is, as it always did.
+   --------------------------------------------------------------------------------------------------------------------------------------------- */
+int periodic_ic_for_auto(void)
+{
+  double ic0[MAXODE], tend0 = TEND, trans0 = TRANS;
+  double lo[MAXODE], hi[MAXODE], dmin = 1.e300;
+  int n = NODE, N = storind, i, j, ok;
+  if (n > MAXODE) n = MAXODE;
+  for (i = 0; i < n; i++) ic0[i] = last_ic[i];
+  pic_quiet = 1; pic_auto = 1;
+  ok = periodic_ic_prepare();
+  pic_quiet = 0; pic_auto = 0;
+  if (!ok) return 0;
+  /* is the cycle that was found on the stored orbit?  (distance from the point to the polyline of stored points, in units of the range of each variable) */
+  for (i = 0; i < n; i++) {
+    lo[i] = 1.e300; hi[i] = -1.e300;
+    for (j = 0; j < N; j++) {
+      double v = (double)storage[i + 1][j];
+      if (v < lo[i]) lo[i] = v;
+      if (v > hi[i]) hi[i] = v;
+    }
+    if (!(hi[i] - lo[i] > 1.e-12)) { lo[i] = 0.0; hi[i] = 1.0; }
+  }
+  for (j = 0; j + 1 < N; j++) {
+    double num = 0.0, den = 0.0, th, d = 0.0;
+    for (i = 0; i < n; i++) {
+      double a = (double)storage[i + 1][j], b = (double)storage[i + 1][j + 1], s = hi[i] - lo[i];
+      num += ((last_ic[i] - a) / s) * ((b - a) / s);
+      den += ((b - a) / s) * ((b - a) / s);
+    }
+    th = (den > 0.0) ? num / den : 0.0;
+    if (th < 0.0) th = 0.0;
+    if (th > 1.0) th = 1.0;
+    for (i = 0; i < n; i++) {
+      double a = (double)storage[i + 1][j], b = (double)storage[i + 1][j + 1], s = hi[i] - lo[i];
+      double e = (last_ic[i] - (a + th * (b - a))) / s;
+      d += e * e;
+    }
+    d = sqrt(d);
+    if (d < dmin) dmin = d;
+  }
+  if (!(dmin < 0.05)) {
+    double found = TEND;
+    for (i = 0; i < n; i++) last_ic[i] = ic0[i];
+    TEND = tend0; TRANS = trans0;
+    printf("AUTO: periodic start: the cycle that the return map found (T=%g) is not on the stored orbit (distance %.2g of its size), so the stored orbit is used as it is\n", found, dmin);
+    fflush(stdout);
+    return 0;
+  }
   return 1;
 }

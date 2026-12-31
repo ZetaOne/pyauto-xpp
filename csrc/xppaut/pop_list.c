@@ -243,6 +243,8 @@ void scroll_popup(STRING_BOX *sb,SCROLLBOX *scrb)
 
 }
 
+static void sbox_draw_hint(STRING_BOX *sb);
+static void sbox_show_hint(STRING_BOX *sb,int i);
 int do_string_box_x(int n,int row,int col,char *title,char **names,char values[][MAX_LEN_SBOX],int maxchar);
 /* the form dialog; the real work is in do_string_box_x() */
 int do_string_box(n,row,col,title,names,values,maxchar)
@@ -289,6 +291,10 @@ int do_string_box_x(n,row,col,title,names,values,maxchar)
   }
   sb.n=n;
   sb.hot=0;
+  sb.hint=0;
+  sb.hint_i=0;
+  sb.hint_lines=1;
+  sb.hintbtn=0;
   make_sbox_windows(&sb,row,col,title,maxchar);
  XSelectInput(display,sb.cancel,BUT_MASK);
   	 XSelectInput(display,sb.ok,BUT_MASK);
@@ -324,6 +330,12 @@ int pos,col;
  if(w==sb.cancel){XDrawString(display,w,gc,5,CURY_OFF,"Cancel",6);
 		   return; 
                  }
+ if(sb.hint!=0&&w==sb.hint){sbox_draw_hint(&sb);return;}
+ if(sb.hintbtn!=0&&w==sb.hintbtn){
+   const char *lab=(DialogHintsFlag&&TipsFlag)?"Hints on":"Hints off";
+   XDrawString(display,w,gc,5,CURY_OFF,lab,(int)strlen(lab));
+   return;
+ }
  for(i=0;i<sb.n;i++){
  if(w!=sb.win[i])continue;
  flag=0;
@@ -367,6 +379,7 @@ STRING_BOX *sb;
  XClearWindow(display, sb->win[i]);
  do_hilite_text(sb->name[i],sb->value[i],0,sb->win[i],
 		strlen(sb->value[i]),0);
+ sbox_show_hint(sb,inew);
  }
 
 void new_editable(sb,inew,pos,col,done,w)
@@ -393,6 +406,44 @@ void set_sbox_item(STRING_BOX *sb,int item)
      i,item, sb->hh[i]); */
 }
 
+
+/* hints for the fields of a form (see pop_list.h) */
+char **sbox_hints=NULL;
+int DialogHintsFlag=1;
+
+static void sbox_draw_hint(STRING_BOX *sb)
+{
+ const char *s,*p;
+ int w,line=0,len,k,m;
+ if(sb->hint==0||sbox_hints==NULL)return;
+ if(sb->hint_i<0||sb->hint_i>=sb->n)return;
+ s=sbox_hints[sb->hint_i];
+ XClearWindow(display,sb->hint);
+ if(s==NULL||!DialogHintsFlag||!TipsFlag)return;      /* the area stays empty while the hints are off */
+ w=sb->wid/DCURX-3;                       /* characters that fit in a line, with a little room at the right */
+ if(w<8)w=8;
+ p=s;
+ while(*p&&line<(sb->hint_lines>0?sb->hint_lines:1)){
+   len=(int)strlen(p);
+   m=len;
+   if(len>w){                             /* break at the last space that fits */
+     k=w;
+     while(k>0&&p[k]!=' ')k--;
+     m=(k>0)?k:w;
+   }
+   XDrawString(display,sb->hint,gc,DCURX/2,CURY_OFF+line*DCURY,p,m);
+   p+=m;
+   while(*p==' ')p++;
+   line++;
+ }
+}
+
+static void sbox_show_hint(STRING_BOX *sb,int i)
+{
+ if(sb->hint==0||sbox_hints==NULL||i==sb->hint_i)return;
+ sb->hint_i=i;
+ sbox_draw_hint(sb);
+}
 
 /* Optional hook for form dialogs.  It is called when the person leaves a
    field (Enter, clicking another field, or pressing OK).  The hook may
@@ -467,6 +518,13 @@ int s_box_event_loop(sb,pos,col,scrb)
 		  break;
 		  destroy_scroll_box(scrb);
 		}
+		if(sb->hintbtn!=0&&ev.xbutton.window==sb->hintbtn){    /* Hints on / Hints off */
+		  DialogHintsFlag=1-DialogHintsFlag;
+		  XClearWindow(display,sb->hintbtn);
+		  expose_sbox(*sb,sb->hintbtn,*pos,*col);
+		  sbox_draw_hint(sb);
+		  break;
+		}
 		for(i=0;i<nn;i++)
 		  {
 		    if(ev.xbutton.window==sb->win[i]){
@@ -498,15 +556,17 @@ int s_box_event_loop(sb,pos,col,scrb)
         case EnterNotify:
 	wt=ev.xcrossing.window;
         if(scrb->exist)crossing_scroll_box(wt,1,*scrb);
-        if(wt==sb->ok||wt==sb->cancel)
+        if(wt==sb->ok||wt==sb->cancel||(sb->hintbtn!=0&&wt==sb->hintbtn))
 	 XSetWindowBorderWidth(display,wt,2);
+        for(i=0;i<nn;i++)if(wt==sb->win[i])sbox_show_hint(sb,i);     /* the hint of the field under the pointer */
 	break;
 
 	case LeaveNotify:
 	wt=ev.xcrossing.window;
 	if(scrb->exist)crossing_scroll_box(wt,0,*scrb);
-        if(wt==sb->ok||wt==sb->cancel)
+        if(wt==sb->ok||wt==sb->cancel||(sb->hintbtn!=0&&wt==sb->hintbtn))
 	 XSetWindowBorderWidth(display,wt,1);
+        for(i=0;i<nn;i++)if(wt==sb->win[i])sbox_show_hint(sb,sb->hot);   /* back to the field that is being edited */
 	break;
 	
 	case KeyPress:
@@ -582,9 +642,25 @@ STRING_BOX *sb;
   }
   
  ypos=height-2*DCURY;
-  xpos=(width-16*DCURX)/2;
+  xpos=(sbox_hints!=NULL)?(width-(26*DCURX+8))/2:(width-16*DCURX)/2;   /* with the Hints button there are three of them */
+  if(xpos<0)xpos=0;
   (sb->ok)=make_button(base,xpos,ypos,8*DCURX,DCURY,1);
   (sb->cancel)=make_button(base,xpos+8*DCURX+4,ypos,8*DCURX,DCURY,1);
+  if(sbox_hints!=NULL){   /* the line of hints, just under the last row of fields, and the button that turns it on and off */
+    int chars=width/DCURX-2,maxlen=0,nl,avail,top=ystart+row*(DCURY+10)+4;
+    for(i=0;i<n;i++)if(sbox_hints[i]!=NULL&&(int)strlen(sbox_hints[i])>maxlen)maxlen=(int)strlen(sbox_hints[i]);
+    if(chars<8)chars=8;
+    nl=(maxlen+chars-1)/chars;
+    if(maxlen>chars)nl++;                       /* breaking at spaces needs a line more, now and then */
+    avail=(height-2*DCURY-4-top)/DCURY;         /* the room that there is above the buttons */
+    if(nl>avail)nl=avail;
+    if(nl>6)nl=6;
+    if(nl<1)nl=1;
+    sb->hint_lines=nl;
+    sb->hint=make_plain_window(base,xstart,top,width-2*xstart,nl*DCURY+4,0);
+    sb->hint_i=0;
+    sb->hintbtn=make_button(base,xpos+2*(8*DCURX+4),ypos,10*DCURX,DCURY,1);
+  }
   wm_register_close(base,sb->cancel);
   XRaiseWindow(display,base);
  }

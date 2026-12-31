@@ -29,7 +29,11 @@ _NUMERICS = {  # python name -> AutoNum dialog field
     "itmx": "ITMX", "itnw": "ITNW", "nwtn": "NWTN", "iads": "IADS", "suppbp": "SuppBP",
     # XPPAUT 8.5 (15 Dec): bounds of the second parameter of a two-parameter run
     "par2min": "Par2 Min", "par2max": "Par2 Max",
+    # XPPAUT 8.6: Both dirs (on by default since 29 Dec): a run that starts a branch is also made the other way
+    "bothdir": "Both dirs",
 }
+# XPPAUT 8.6 (29 Dec): @ options with no dialog field -> XPP's global
+_FLAGS = {"autoequil": "AutoEquilPrep", "autoperiodic": "AutoPeriodicPrep"}
 _PLOTS = {"hi": "h", "norm": "n", "hi-lo": "i", "hilo": "i", "period": "p",
           "two_par": "t", "twopar": "t", "frequency": "r", "average": "a"}
 
@@ -42,7 +46,18 @@ class CIDict(dict):
         self._lower = {k.lower(): k for k in self}
 
     def __getitem__(self, k):
-        return super().__getitem__(self._lower.get(str(k).lower(), k))
+        try:
+            return dict.__getitem__(self, k)          # exact name: the common case
+        except KeyError:
+            return dict.__getitem__(self, self._lower.get(str(k).lower(), k))
+
+    @classmethod
+    def _fast(cls, keys, lower, values):
+        """build without recomputing the lower-case map (shared by the points of a diagram)"""
+        d = dict.__new__(cls)
+        dict.update(d, zip(keys, values))
+        d._lower = lower
+        return d
 
     def get(self, k, default=None):
         try:
@@ -54,10 +69,13 @@ class CIDict(dict):
         return str(k).lower() in self._lower
 
 
+_BIF = {1: "BP", 6: "BP", 2: "LP", 5: "LP", 3: "HB", -4: "UZ", 7: "PD",
+        8: "TR", 9: "EP", -9: "MX"}
+
+
 def bif_type(itp):
     i = int(itp) % 10 if itp >= 0 else -((-int(itp)) % 10)
-    return {1: "BP", 6: "BP", 2: "LP", 5: "LP", 3: "HB", -4: "UZ", 7: "PD",
-            8: "TR", 9: "EP", -9: "MX"}.get(i, "")
+    return _BIF.get(i, "")
 
 
 @dataclass
@@ -120,9 +138,15 @@ class Point:
         if m is None or ctypes.c_int.in_dll(m._c, "METHOD").value == 0:
             return self.multipliers          # maps: AUTO's values are the eigenvalues
         if self._eig is None:
-            pars = {k: v for k, v in self.par.items() if k in m.pars}
-            with m.using(**pars):
+            # set only AUTO's parameters for the evaluation and put them back (m.using()
+            # would snapshot and restore every parameter, initial condition and numeric)
+            pars = {k: float(v) for k, v in self.par.items() if k in m.pars}
+            keep = {k: m.pars[k] for k in pars}
+            try:
+                m.pars.update(pars)
                 self._eig = m.equilibrium(dict(self.u0)).eigenvalues
+            finally:
+                m.pars.update(keep)
         return self._eig
 
     @property
@@ -172,9 +196,12 @@ class Diagram:
     """The whole AUTO diagram as a list of Points, in the order AUTO stored
     them.  Consecutive points with the same branch form one curve."""
 
-    def __init__(self, points, var_names):
+    def __init__(self, points, var_names, notes=()):
         self.points = points
         self.vars = var_names
+        #: XPPAUT 8.6: the "AUTO: ..." notes XPP printed during the run that made this
+        #: Diagram (why it stopped and what to change, how the start was prepared)
+        self.notes = list(notes)
 
     def __len__(self):
         return len(self.points)
@@ -283,6 +310,17 @@ class Diagram:
         return ax
 
 
+def _auto_notes(text):
+    """The "AUTO: ..." lines of XPP's output (XPPAUT 8.6), with their indented continuations."""
+    out = []
+    for ln in text.splitlines():
+        if ln.startswith("AUTO:"):
+            out.append(ln[5:].strip())
+        elif out and ln.startswith("      ") and ln.strip():
+            out[-1] += " " + ln.strip()
+    return out
+
+
 class Auto:
     """AUTO for one Model (m.auto)."""
 
@@ -315,6 +353,10 @@ class Auto:
             "ymin": dbl[12], "ymax": dbl[13], "parameters": pars,
             "par2min": ctypes.c_double.in_dll(self._c, "AutoPar2Min").value,
             "par2max": ctypes.c_double.in_dll(self._c, "AutoPar2Max").value,
+            # XPPAUT 8.6
+            "bothdir": ctypes.c_int.in_dll(self._c, "AutoBothDir").value,
+            "autoequil": ctypes.c_int.in_dll(self._c, "AutoEquilPrep").value,
+            "autoperiodic": ctypes.c_int.in_dll(self._c, "AutoPeriodicPrep").value,
         }
 
     # -- XPPAUT 8.5: codim-2 points and the ends of branches of periodic orbits ----
@@ -362,32 +404,48 @@ class Auto:
 
     @property
     def diagram(self):
-        n = self._c.pyxpp_diag_count()
-        node = self._c.pyxpp_node()
+        """The whole diagram (a Diagram).  Built once after each change: repeated reads
+        cost nothing until XPP is called again.  Each read gives a new Diagram (list)
+        holding the same Point objects."""
+        gen = self._m._gen
+        if self._dcache is None or self._dcache[0] != gen:
+            self._dcache = (gen, self._build_diagram())
+        d = self._dcache[1]
+        return Diagram(list(d.points), d.vars)
+
+    _dcache = None
+
+    def _build_diagram(self):
+        c = self._c
+        node = c.pyxpp_node()
         vars_ = self._m.vars[:node]
-        npar = self._c.pyxpp_n_auto_par()
-        pnames = [self._c.pyxpp_auto_par_name(i).decode() for i in range(npar)]
+        if ctypes.c_int.in_dll(c, "NBifs").value <= 1:
+            return Diagram([], vars_)          # only XPP's empty placeholder node
+        n = c.pyxpp_diag_count()
+        vlow = {k.lower(): k for k in vars_}
+        npar = c.pyxpp_n_auto_par()
+        pnames = [c.pyxpp_auto_par_name(i).decode() for i in range(npar)]
+        plow = {k.lower(): k for k in pnames}
         ints, dbl = (ctypes.c_int * 9)(), (ctypes.c_double * 23)()
         vec = (ctypes.c_double * (6 * node))()
+        get, cid, model = c.pyxpp_diag_get, CIDict._fast, self._m
         pts = []
         for k in range(n):
-            self._c.pyxpp_diag_get(k, ints, dbl, vec)
+            get(k, ints, dbl, vec)
             v = np.frombuffer(vec, dtype=float).copy()
+            iv, dv = ints[:], dbl[:]
             uhi, ulo, u0, ubar = (v[j * node:(j + 1) * node] for j in range(4))
             ev = v[4 * node:5 * node] + 1j * v[5 * node:6 * node]
-            par = CIDict({pnames[i]: dbl[3 + i] for i in range(npar)})
             pts.append(Point(
-                index=k, branch=ints[0], pt=ints[1], itp=ints[2], label=ints[3],
-                par=par,
-                icp1=pnames[ints[4]] if 0 <= ints[4] < npar else str(ints[4]),
-                icp2=pnames[ints[5]] if 0 <= ints[5] < npar else str(ints[5]),
-                two_par=ints[6] > 0, norm=dbl[0], period=dbl[1],
-                u0=CIDict(zip(vars_, u0)), umax=CIDict(zip(vars_, uhi)),
-                umin=CIDict(zip(vars_, ulo)), ubar=CIDict(zip(vars_, ubar)),
-                multipliers=ev, raw_par=np.array(dbl[3:23]), raw_ubar=np.array(ubar),
-                _model=self._m))
-        if ctypes.c_int.in_dll(self._c, "NBifs").value <= 1:
-            pts = []  # only XPP's empty placeholder node
+                index=k, branch=iv[0], pt=iv[1], itp=iv[2], label=iv[3],
+                par=cid(pnames, plow, dv[3:3 + npar]),
+                icp1=pnames[iv[4]] if 0 <= iv[4] < npar else str(iv[4]),
+                icp2=pnames[iv[5]] if 0 <= iv[5] < npar else str(iv[5]),
+                two_par=iv[6] > 0, norm=dv[0], period=dv[1],
+                u0=cid(vars_, vlow, u0), umax=cid(vars_, vlow, uhi),
+                umin=cid(vars_, vlow, ulo), ubar=cid(vars_, vlow, ubar),
+                multipliers=ev, raw_par=np.array(dv[3:23]), raw_ubar=np.array(ubar),
+                _model=model))
         for i, p in enumerate(pts[:-1]):
             q = pts[i + 1]
             if abs(p.pt) == 1 and q.branch == p.branch and abs(q.pt) == 2:
@@ -491,11 +549,28 @@ class Auto:
 
     def numerics(self, **kw):
         """Continuation numerics: ntst nmax npr ds dsmin dsmax ncol epsl epsu
-        epss parmin parmax normmin normmax iad mxbf iid itmx itnw nwtn iads suppbp"""
+        epss parmin parmax normmin normmax iad mxbf iid itmx itnw nwtn iads suppbp
+        par2min par2max bothdir; and (XPPAUT 8.6, no dialog field) autoequil, autoperiodic.
+
+        bothdir=1 (XPP's default since 8.6): a run that starts a branch is also made the
+            other way, so one run gives the whole branch.  bothdir=0: one direction, as
+            before 8.6.
+        autoequil=1 (default): a steady-state run first refines the starting state by
+            Newton (then from the end of the stored orbit, then by integrating), so it
+            can start from a state that is not at rest.  0: AUTO starts from the initial
+            conditions as they are.
+        suppbp=1: no branch points (AUTO's ISP=0); on periodic orbits that also means no
+            Floquet multipliers, so their points have no stability.
+        autoperiodic=1 (default): a periodic run from scratch first finds the period of
+            the stored orbit (as Initialconds > Periodic) and integrates one cycle from
+            its maximum.  0: the stored orbit is taken as one period, as before 8.6."""
         d = {}
         for k, v in kw.items():
+            if k.lower() in _FLAGS:
+                ctypes.c_int.in_dll(self._c, _FLAGS[k.lower()]).value = int(bool(v))
+                continue
             if k.lower() not in _NUMERICS:
-                raise KeyError(f"unknown AUTO numeric {k!r}; have {sorted(_NUMERICS)}")
+                raise KeyError(f"unknown AUTO numeric {k!r}; have {sorted([*_NUMERICS, *_FLAGS])}")
             d[_NUMERICS[k.lower()]] = v
         if d:
             self._m._press_auto(["n"], (d,))
@@ -611,6 +686,12 @@ class Auto:
             st = self.settings
             restore = {"epsl": st["epsl"], "epsu": st["epsu"]}
             self.numerics(epsl=min(self.two_par_tol, st["epsl"]), epsu=min(self.two_par_tol, st["epsu"]))
+        # an orbit given with initial= is the start: XPP 8.6 would otherwise look for the
+        # period again and integrate a new cycle (autoperiodic)
+        if initial is not None and "autoperiodic" not in {k.lower() for k in numerics}:
+            st = self.settings
+            restore = dict(restore or {}, autoperiodic=st["autoperiodic"])
+            self.numerics(autoperiodic=0)
         try:
             return self._run_now(start, choice, answers, keep)
         finally:
@@ -660,10 +741,14 @@ class Auto:
             if start is None:
                 raise ValueError("nothing grabbed: give start='steady' (or periodic, ...)")
             # discrete maps go straight to a steady-state run (no menu)
-            if ctypes.c_int.in_dll(self._c, "METHOD").value != 0:
+            discrete = ctypes.c_int.in_dll(self._c, "METHOD").value == 0
+            if not discrete:
                 reply.append(start)
             if self._count() > 0:
-                reply.append(not keep)  # "Destroy AUTO diagram & files?"
+                if discrete or str(start).strip().lower().startswith("s"):
+                    reply.append(not keep)  # "Destroy AUTO diagram & files?" (only steady starts ask)
+                elif not keep:
+                    self.reset()            # other starts do not ask: start a new diagram here
                 if not keep:
                     before = 0          # the old points are gone; the new run starts at index 0
         else:
@@ -689,7 +774,84 @@ class Auto:
                     f"AUTO computed nothing: XPP asked {unanswered[0]!r} and got no answer. "
                     "Pass choice=... (on a periodic branch e.g. choice='extend' or 'fixed period'; "
                     "at PD: 'doubling', 'two param', ...; see Auto.run's docstring).")
-        return Diagram(new, d.vars)
+        self.notes = _auto_notes(self._log_since(log0))
+        return Diagram(new, d.vars, self.notes)
+
+    #: the "AUTO: ..." notes of the last run (XPPAUT 8.6); also Diagram.notes
+    notes = ()
+
+    # -- XPPAUT 8.6: the script verbs auto steady / orbit / periodic / twopar / goto ----------
+    def steady(self, param, pmin, pmax, *, ds=None, append=False, **numerics):
+        """Steady states in `param` from pmin to pmax, from the current initial conditions
+        (script line `auto steady <par> <min> <max> [ds V] [append]`, XPPAUT 8.6).  The start
+        need not be at rest (autoequil); with Both dirs on one call gives the whole branch.
+        append=True keeps the diagram.  Returns the new points."""
+        if ds is not None:
+            numerics["ds"] = ds
+        if self.settings["grabbed"]:
+            self.clear_grab()
+        return self.run(param, start="steady", keep=append, parmin=pmin, parmax=pmax, **numerics)
+
+    def orbit(self, param, pmin, pmax, *, ds=None, append=False, **numerics):
+        """Periodic orbits in `param` from the orbit integrated last (script line `auto orbit`,
+        XPPAUT 8.6): XPP first finds its period and integrates one cycle from the maximum
+        (autoperiodic), so the integration need not be exactly one period.  append=True
+        keeps the diagram (e.g. after steady()).  Returns the new points."""
+        if self._m.data.t.size < 2:
+            raise XPPError("there is no orbit to start from: integrate first (m.run())")
+        if ds is not None:
+            numerics["ds"] = ds
+        if self.settings["grabbed"]:
+            self.clear_grab()
+        return self.run(param, start="periodic", keep=append, parmin=pmin, parmax=pmax, **numerics)
+
+    def periodic(self, hopf=None, *, ds=None, **numerics):
+        """Periodic orbits from a Hopf point (script line `auto periodic HB 1`): `hopf` is a
+        Point, a label, or None for the first HB of the diagram."""
+        if hopf is None:
+            hb = self.diagram.special("HB")
+            if not hb:
+                raise XPPError("the diagram has no Hopf point (HB)")
+            hopf = hb[0]
+        if ds is not None:
+            numerics["ds"] = ds
+        return self.run(grab=hopf, choice="periodic", **numerics)
+
+    def twopar(self, point, param2, *, ds=None, **numerics):
+        """The curve in two parameters (first parameter, `param2`) through a fold, Hopf,
+        period-doubling or torus point (script line `auto twopar LP 1 v1`).  Bound it with
+        par2min=/par2max=.  Returns the new points."""
+        if not isinstance(point, Point):
+            point = self.diagram.label(int(point))
+        if point.type not in ("LP", "CF", "HB", "PD", "TR"):
+            raise XPPError(f"a two-parameter curve starts at LP, CF, HB, PD or TR, not {point.type or 'an ordinary point'}")
+        if ds is not None:
+            numerics["ds"] = ds
+        self.axes(plot="two_par", param2=param2)
+        choice = None if point.type == "LP" else "two param"
+        return self.run(grab=point, choice=choice, **numerics)
+
+    def goto(self, *, branch=None, pt=None, **par):
+        """The diagram point XPP's `auto goto` picks: goto(iapp=0.08) is the point nearest
+        iapp = 0.08 (on the first branch that reaches it), goto(branch=1, pt=25) is point 25
+        of branch 1.  Grabs it and returns it."""
+        d = self.diagram
+        if branch is not None or pt is not None:
+            cand = [p for p in d if (branch is None or abs(p.branch) == abs(branch))
+                    and (pt is None or abs(p.pt) == abs(pt))]
+            if not cand:
+                raise XPPError(f"no point {pt} on branch {branch}")
+            p = cand[0]
+        elif len(par) == 1:
+            (name, val), = par.items()
+            pts = [p for p in d if name in p.par]
+            if not pts:
+                raise XPPError(f"{name!r} is not one of AUTO's parameters")
+            p = min(pts, key=lambda q: abs(q.par[name] - val))
+        else:
+            raise TypeError("give branch=/pt= or one parameter=value")
+        self.grab(p)
+        return p
 
     def _check_restart_label(self):
         """AUTO restarts from the grabbed label's solution in its .s file; if

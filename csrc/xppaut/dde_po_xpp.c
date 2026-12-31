@@ -785,6 +785,8 @@ static int xp_report2(void *rctx,int istep,double p1,double p2,double T,const do
 }
 
 /* Run -> (two parameters) on a grabbed LP (kind 0), PD (kind 1) or TR (kind 2) point of a delay periodic branch */
+extern double AutoPar2Min,AutoPar2Max;   /* Numerics: bounds of the second parameter (0 and 0: none) */
+
 static int curve2_run(int kind)
 {
   DDEPO P;
@@ -792,7 +794,7 @@ static int curve2_run(int kind)
   SavedPt *sp=NULL;
   double keep[8],pmin,pmax,qmin,qmax,dsmin,p1s,p2s;
   int n=NODE,i,np,iplot;
-  static const char *why[]={"left the box (the plot window of the Two par axes, or Par Min/Max)",
+  static const char *why[]={"left the box (Par2 Min/Max, the plot window of the Two par axes, or Par Min/Max)",
 			    "reached Nmax steps (raise Nmax)","","Newton failed even with the smallest step (Dsmin)",
 			    "stopped","stopped by the user (Esc or ABORT)"};
 
@@ -827,8 +829,10 @@ static int curve2_run(int kind)
     pmin=Auto.xmin;pmax=Auto.xmax;qmin=Auto.ymin;qmax=Auto.ymax;
   }
   else{pmin=Auto.rl0;pmax=Auto.rl1;qmin=-1e30;qmax=1e30;}
+  /* Par2 Min and Par2 Max, if they are set, bound the second parameter, as they do for a curve of equilibria or of ODE cycles */
+  if(AutoPar2Max>AutoPar2Min){qmin=AutoPar2Min;qmax=AutoPar2Max;}
   if(p1s<pmin||p1s>pmax||p2s<qmin||p2s>qmax){
-    err_msg("The point lies outside the box (set the Two par axes, or Par Min/Max, around it)");
+    err_msg("The point lies outside the box (set the Two par axes, Par2 Min/Max or Par Min/Max around it)");
     goto restore;
   }
   memset(&P,0,sizeof(P));

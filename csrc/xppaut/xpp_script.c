@@ -29,6 +29,18 @@
         auto goto HB 1                 AUTO diagram: select a point as Grab + Enter
         auto goto lab 5                would (see below);  auto list  prints the
                                        labelled points
+        auto steady iapp -0.2 0.5      a new steady-state diagram in that parameter (sets
+                                       the axis and Par Min/Max, opens AUTO if needed)
+        auto orbit iapp -0.2 0.5       periodic orbits from the orbit just integrated (its period
+                                       is found first, as Initialconds, Periodic does)
+        auto periodic HB 1             periodic orbits from that Hopf point
+        auto twopar LP 1 v3 [y0 y1]    the curve in two parameters through that point
+        auto xaxis x0 x1               the horizontal range
+        auto yaxis V [y0 y1]           the vertical axis: V, hi V, mean V, norm, period or
+                                       freq; no range means fitted to the diagram, with a
+                                       margin, after each of these runs
+        auto goto iapp=0.0757          the labelled point nearest to that value;
+        auto goto br 3 pt 12           point 12 of branch 3
         shot fig.ps [options]          save the plot (shot auto d.svg: the AUTO
                                        diagram); .ps, .pdf or .svg; options color=0|1
                                        orient=land|port fontsize=N font=Name
@@ -114,6 +126,15 @@ void get_draw_area(void);
 extern Window main_win;
 Window auto_key_window(void);
 int auto_goto_point(int kind,const char *symb,int n,int label,int branch,char *err,int errsize);
+int auto_goto_near(const char *par,double val,int branch,char *err,int errsize);
+int auto_goto_brpt(int br,int pt,char *err,int errsize);
+int auto_verb_open(char *err,int len);
+int auto_verb_steady(const char *par,double lo,double hi,int haveds,double ds,int append,char *err,int len);
+int auto_verb_periodic(int haveds,double ds,char *err,int len);
+int auto_verb_orbit(const char *par,double lo,double hi,int haveds,double ds,int append,char *err,int len);
+int auto_verb_twopar(const char *par2,int haveY,double y0,double y1,int haveds,double ds,char *err,int len);
+int auto_verb_xaxis(double lo,double hi,char *err,int len);
+int auto_verb_yaxis(int kind,const char *var,int haveY,double y0,double y1,char *err,int len);
 void auto_list_points(void);
 #define AG_TYPE 0
 #define AG_LABEL 1
@@ -143,7 +164,7 @@ extern double x_3d[2],y_3d[2],MY_XLO,MY_XHI,MY_YLO,MY_YHI;
 extern double last_ic[];
 #define XS_IC 2     /* same value as IC in newpars.h */
 
-enum { C_SET=1, C_PRINT, C_MSG, C_PAUSE, C_WAIT, C_SPEED, C_QUIT, C_KEYS, C_AUTOKEYS, C_ANS, C_OK, C_CANCEL, C_AUTOGOTO, C_AUTOLIST, C_SHOT, C_TRY, C_ELSE, C_END, C_CLICK, C_DRAG, C_BROWSEKEYS, C_BROWSER, C_APLOT };
+enum { C_SET=1, C_PRINT, C_MSG, C_PAUSE, C_WAIT, C_SPEED, C_QUIT, C_KEYS, C_AUTOKEYS, C_ANS, C_OK, C_CANCEL, C_AUTOGOTO, C_AUTOLIST, C_SHOT, C_TRY, C_ELSE, C_END, C_CLICK, C_DRAG, C_BROWSEKEYS, C_BROWSER, C_APLOT , C_AUTOVERB};
 
 typedef struct {
   KeyCode kc;
@@ -159,6 +180,11 @@ typedef struct {
   int nkeys;
   int ag_kind,ag_n,ag_label,ag_branch;   /* auto goto */
   char ag_sym[4];
+  int av;                                /* auto: which verb (AV_...) */
+  char av_name[48],av_name2[48];         /* a parameter or variable name (as typed) */
+  double av_d[2];                        /* the numbers: min max / ymin ymax / the value */
+  int av_nd,av_haveds,av_append,av_br,av_pt;
+  double av_ds;
   char *ctx;       /* loop iteration this command came from, e.g. "a=1.5" */
   /* shot */
   int shot_auto,shot_svg;
@@ -170,6 +196,12 @@ typedef struct {
   double mv[4];    /* click / drag: the coordinates */
   int mpix,mq;     /* click / drag: 1 = pixels, not data coordinates;  1 = "?" (a person does it) */
 } SCMD;
+
+/* the verbs of the auto command */
+enum { AV_GOTO=0, AV_OPEN, AV_STEADY, AV_PERIODIC, AV_TWOPAR, AV_XAXIS, AV_YAXIS, AV_ORBIT };
+/* more ways of choosing the point for auto goto (the AG_ ones are in auto_x11.c) */
+#define AGX_NEAR 100
+#define AGX_BRPT 101
 
 static SCMD *cmds=NULL;
 static const char *cur_ctx=NULL;   /* context of the line being parsed (loader) */
@@ -374,6 +406,11 @@ static int add_cmd(int type,int line,const char *arg,double num)
   cmds[ncmds].ag_label=0;
   cmds[ncmds].ag_branch=0;
   cmds[ncmds].ag_sym[0]=0;
+  cmds[ncmds].av=AV_GOTO;
+  cmds[ncmds].av_name[0]=cmds[ncmds].av_name2[0]=0;
+  cmds[ncmds].av_d[0]=cmds[ncmds].av_d[1]=0.0;
+  cmds[ncmds].av_nd=cmds[ncmds].av_haveds=cmds[ncmds].av_append=cmds[ncmds].av_br=cmds[ncmds].av_pt=0;
+  cmds[ncmds].av_ds=0.0;
   cmds[ncmds].ctx=(cur_ctx&&*cur_ctx)?strdup(cur_ctx):NULL;
   cmds[ncmds].shot_auto=0;
   cmds[ncmds].shot_svg=0;
@@ -1005,31 +1042,119 @@ int script_load(void)
       add_cmd(word[0]=='b'?C_BROWSER:C_APLOT,line,sub,0.0);
     }
     else if(strcmp(word,"auto")==0){
-      char tmp[512],*tk[8],*t;
-      int nt=0,idx,k,kind=AG_TYPE,nn=1,lab=0,br=0,okparse=1;
+      char tmp[512],tmp2[512],*tk[10],*ok[10],*t;
+      int nt=0,idx,k,kind=AG_TYPE,nn=1,lab=0,br=0,okparse=1,verb=AV_GOTO,brpt=0,ptn=0;
       char sym[4]="";
+      double nearv=0.0;
       static const char *types[]={"BP","EP","HB","LP",CYCLE_FOLD_SYM,"MX","PD","TR","UZ",NULL};
       strncpy(tmp,arg,sizeof(tmp)-1);tmp[sizeof(tmp)-1]=0;
-      for(t=strtok(tmp," \t");t!=NULL&&nt<8;t=strtok(NULL," \t"))tk[nt++]=t;
+      strncpy(tmp2,arg,sizeof(tmp2)-1);tmp2[sizeof(tmp2)-1]=0;
+      for(t=strtok(tmp,"  \t");t!=NULL&&nt<10;t=strtok(NULL," \t"))tk[nt++]=t;
+      nt=0;
+      for(t=strtok(tmp2," \t");t!=NULL&&nt<10;t=strtok(NULL," \t"))ok[nt++]=t;        /* the same words, as they were typed (the names of parameters) */
       for(k=0;k<nt;k++){char *q;for(q=tk[k];*q;q++)*q=(char)tolower((unsigned char)*q);}
-      if(nt==0){load_error("%s:%d: auto needs a subcommand: goto or list",script_name,line);bad=1;continue;}
+      if(nt==0){load_error("%s:%d: auto needs a subcommand: goto, list, open, steady, periodic, twopar, xaxis or yaxis",script_name,line);bad=1;continue;}
       if(strcmp(tk[0],"list")==0){
         if(nt>1){load_error("%s:%d: auto list takes no arguments",script_name,line);bad=1;continue;}
         add_cmd(C_AUTOLIST,line,arg,0.0);
         continue;
       }
-      if(strcmp(tk[0],"goto")!=0){
-        load_error("%s:%d: unknown auto subcommand \"%s\" (use goto or list)",script_name,line,tk[0]);
+      if(strcmp(tk[0],"open")==0){
+        if(nt>1){load_error("%s:%d: auto open takes no arguments",script_name,line);bad=1;continue;}
+        if(!add_cmd(C_AUTOVERB,line,arg,0.0)){bad=1;continue;}
+        cmds[ncmds-1].av=AV_OPEN;
+        continue;
+      }
+      if(strcmp(tk[0],"steady")==0||strcmp(tk[0],"orbit")==0){
+        /* auto steady <parameter> <min> <max> [ds V] [append];  auto orbit is the same for periodic orbits from the orbit that was integrated last */
+        char *e1,*e2;
+        double lo,hi;
+        int haveds=0,app=0;double dsv=0.0;
+        if(nt<4){load_error("%s:%d: auto %s needs a parameter and its range, e.g. auto %s iapp -0.2 0.5",script_name,line,tk[0],tk[0]);bad=1;continue;}
+        lo=strtod(tk[2],&e1);hi=strtod(tk[3],&e2);
+        if(*e1||*e2){load_error("%s:%d: auto %s: \"%s\" \"%s\" are not numbers",script_name,line,tk[0],tk[2],tk[3]);bad=1;continue;}
+        for(k=4;k<nt;k++){
+          if(strcmp(tk[k],"append")==0)app=1;
+          else if(strcmp(tk[k],"ds")==0&&k+1<nt){char *e;dsv=strtod(tk[k+1],&e);if(*e){load_error("%s:%d: auto %s: \"%s\" is not a number",script_name,line,tk[0],tk[k+1]);okparse=0;break;}haveds=1;k++;}
+          else {load_error("%s:%d: auto %s: unexpected \"%s\" (use ds V or append)",script_name,line,tk[0],tk[k]);okparse=0;break;}
+        }
+        if(!okparse){bad=1;continue;}
+        if(!add_cmd(C_AUTOVERB,line,arg,0.0)){bad=1;continue;}
+        cmds[ncmds-1].av=(strcmp(tk[0],"orbit")==0)?AV_ORBIT:AV_STEADY;
+        snprintf(cmds[ncmds-1].av_name,sizeof(cmds[ncmds-1].av_name),"%s",ok[1]);
+        cmds[ncmds-1].av_d[0]=lo;cmds[ncmds-1].av_d[1]=hi;
+        cmds[ncmds-1].av_haveds=haveds;cmds[ncmds-1].av_ds=dsv;cmds[ncmds-1].av_append=app;
+        continue;
+      }
+      if(strcmp(tk[0],"xaxis")==0){
+        char *e1,*e2;
+        double lo,hi;
+        if(nt!=3){load_error("%s:%d: auto xaxis needs a minimum and a maximum",script_name,line);bad=1;continue;}
+        lo=strtod(tk[1],&e1);hi=strtod(tk[2],&e2);
+        if(*e1||*e2){load_error("%s:%d: auto xaxis: \"%s\" \"%s\" are not numbers",script_name,line,tk[1],tk[2]);bad=1;continue;}
+        if(!add_cmd(C_AUTOVERB,line,arg,0.0)){bad=1;continue;}
+        cmds[ncmds-1].av=AV_XAXIS;cmds[ncmds-1].av_d[0]=lo;cmds[ncmds-1].av_d[1]=hi;
+        continue;
+      }
+      if(strcmp(tk[0],"yaxis")==0){
+        /* auto yaxis <var | hi var | mean var | norm | period | freq> [ymin ymax] ;  av_pt holds the kind */
+        char *e1,*e2;
+        int kk=0,first=1,havey=0;
+        double y0=0.0,y1=0.0;
+        if(nt<2){load_error("%s:%d: auto yaxis needs a variable, or norm, period or freq (and, optionally, a range)",script_name,line);bad=1;continue;}
+        if(strcmp(tk[1],"norm")==0)kk=3;
+        else if(strcmp(tk[1],"period")==0)kk=4;
+        else if(strcmp(tk[1],"freq")==0||strcmp(tk[1],"frequency")==0)kk=5;
+        else if(strcmp(tk[1],"hi")==0&&nt>=3){kk=1;first=2;}
+        else if(strcmp(tk[1],"mean")==0&&nt>=3){kk=2;first=2;}
+        else if(strcmp(tk[1],"hilo")==0&&nt>=3){kk=0;first=2;}
+        else kk=0;
+        idx=(kk>=3)?2:first+1;
+        if(idx<nt){
+          if(idx+2!=nt){load_error("%s:%d: auto yaxis: give both ends of the range, or none",script_name,line);bad=1;continue;}
+          y0=strtod(tk[idx],&e1);y1=strtod(tk[idx+1],&e2);
+          if(*e1||*e2){load_error("%s:%d: auto yaxis: \"%s\" \"%s\" are not numbers",script_name,line,tk[idx],tk[idx+1]);bad=1;continue;}
+          havey=1;
+        }
+        if(!add_cmd(C_AUTOVERB,line,arg,0.0)){bad=1;continue;}
+        cmds[ncmds-1].av=AV_YAXIS;cmds[ncmds-1].av_pt=kk;cmds[ncmds-1].av_nd=havey;
+        if(kk<=2)snprintf(cmds[ncmds-1].av_name,sizeof(cmds[ncmds-1].av_name),"%s",ok[first]);
+        cmds[ncmds-1].av_d[0]=y0;cmds[ncmds-1].av_d[1]=y1;
+        continue;
+      }
+      if(strcmp(tk[0],"periodic")==0)verb=AV_PERIODIC;
+      else if(strcmp(tk[0],"twopar")==0)verb=AV_TWOPAR;
+      else if(strcmp(tk[0],"goto")!=0){
+        load_error("%s:%d: unknown auto subcommand \"%s\" (use goto, list, open, steady, orbit, periodic, twopar, xaxis or yaxis)",script_name,line,tk[0]);
         bad=1;continue;
       }
-      if(nt<2){load_error("%s:%d: auto goto needs a point, e.g. HB 1, lab 3, first or last",script_name,line);bad=1;continue;}
+      if(nt<2){load_error("%s:%d: auto %s needs a point, e.g. HB 1, lab 3, first or last",script_name,line,tk[0]);bad=1;continue;}
       idx=2;
-      if(strcmp(tk[1],"first")==0)kind=AG_FIRST;
+      if(verb==AV_GOTO&&strchr(tk[1],'=')!=NULL){
+        /* auto goto <parameter>=<value> [branch B]: the labelled point nearest to that value */
+        char *eq=strchr(ok[1],'='),*e;
+        if(eq==NULL||eq==ok[1]||*(eq+1)==0){load_error("%s:%d: auto goto: use <parameter>=<value>, e.g. iapp=0.0757",script_name,line);bad=1;continue;}
+        nearv=strtod(eq+1,&e);
+        if(*e){load_error("%s:%d: auto goto: \"%s\" is not a number",script_name,line,eq+1);bad=1;continue;}
+        *eq=0;
+        kind=AGX_NEAR;
+        idx=2;
+      }
+      else if(verb==AV_GOTO&&(strcmp(tk[1],"br")==0||strcmp(tk[1],"branch")==0)){
+        /* auto goto br B pt P */
+        char *e1,*e2;
+        if(nt<5||(strcmp(tk[3],"pt")!=0&&strcmp(tk[3],"point")!=0)){load_error("%s:%d: auto goto: use br B pt P, e.g. br 3 pt 12",script_name,line);bad=1;continue;}
+        brpt=(int)strtol(tk[2],&e1,10);ptn=(int)strtol(tk[4],&e2,10);
+        if(*e1||*e2||brpt==0||ptn==0){load_error("%s:%d: auto goto br B pt P: B and P must be numbers (periodic branches are negative)",script_name,line);bad=1;continue;}
+        kind=AGX_BRPT;
+        idx=5;
+      }
+      else if(strcmp(tk[1],"first")==0)kind=AG_FIRST;
       else if(strcmp(tk[1],"last")==0)kind=AG_LAST;
       else if(strcmp(tk[1],"lab")==0||strcmp(tk[1],"label")==0){
         char *e;
         kind=AG_LABEL;
-        if(nt<3){load_error("%s:%d: auto goto lab needs a label number",script_name,line);bad=1;continue;}
+        if(nt<3){load_error("%s:%d: auto %s lab needs a label number",script_name,line,tk[0]);bad=1;continue;}
         lab=(int)strtol(tk[2],&e,10);
         if(*e||lab<1){load_error("%s:%d: \"%s\" is not a valid label number",script_name,line,tk[2]);bad=1;continue;}
         idx=3;
@@ -1042,7 +1167,7 @@ int script_load(void)
           if(strlen(tk[1])==2&&strcmp(up,types[k])==0){strcpy(sym,types[k]);break;}
         }
         if(sym[0]==0){
-          load_error("%s:%d: unknown point type \"%s\" (use BP EP HB LP %s MX PD TR UZ, lab N, first or last)",script_name,line,tk[1],CYCLE_FOLD_SYM);
+          load_error("%s:%d: unknown point type \"%s\" (use BP EP HB LP %s MX PD TR UZ, lab N, br B pt P, <parameter>=<value>, first or last)",script_name,line,tk[1],CYCLE_FOLD_SYM);
           bad=1;continue;
         }
         kind=AG_TYPE;
@@ -1056,19 +1181,50 @@ int script_load(void)
       if(!okparse){bad=1;continue;}
       if(idx<nt){
         char *e;
-        if((strcmp(tk[idx],"branch")==0||strcmp(tk[idx],"br")==0)&&idx+1<nt){
+        if((strcmp(tk[idx],"branch")==0||strcmp(tk[idx],"br")==0)&&idx+1<nt&&kind!=AGX_BRPT){
           br=(int)strtol(tk[idx+1],&e,10);
           if(*e||br==0){load_error("%s:%d: \"%s\" is not a valid branch number (see auto list; periodic branches are negative)",script_name,line,tk[idx+1]);bad=1;continue;}
           idx+=2;
         }
       }
-      if(idx<nt){load_error("%s:%d: unexpected \"%s\" in auto goto",script_name,line,tk[idx]);bad=1;continue;}
-      if(!add_cmd(C_AUTOGOTO,line,arg,0.0)){bad=1;continue;}
+      if(verb==AV_GOTO){
+        if(idx<nt){load_error("%s:%d: unexpected \"%s\" in auto goto",script_name,line,tk[idx]);bad=1;continue;}
+        if(!add_cmd(C_AUTOGOTO,line,arg,0.0)){bad=1;continue;}
+      }
+      else {
+        /* periodic: [ds V];  twopar: <second parameter> [ymin ymax] [ds V] */
+        int haveds=0,havey=0;double dsv=0.0,y0=0.0,y1=0.0;char par2[48]="";
+        if(verb==AV_TWOPAR){
+          char *e1,*e2;
+          if(idx>=nt){load_error("%s:%d: auto twopar needs the second parameter after the point, e.g. auto twopar LP 1 mu",script_name,line);bad=1;continue;}
+          snprintf(par2,sizeof(par2),"%s",ok[idx]);idx++;
+          if(idx+1<nt&&strcmp(tk[idx],"ds")!=0){
+            y0=strtod(tk[idx],&e1);y1=strtod(tk[idx+1],&e2);
+            if(*e1||*e2){load_error("%s:%d: auto twopar: \"%s\" \"%s\" are not numbers (the range of the second parameter)",script_name,line,tk[idx],tk[idx+1]);bad=1;continue;}
+            havey=1;idx+=2;
+          }
+        }
+        if(idx<nt){
+          if(strcmp(tk[idx],"ds")==0&&idx+2==nt){
+            char *e;dsv=strtod(tk[idx+1],&e);
+            if(*e){load_error("%s:%d: \"%s\" is not a number",script_name,line,tk[idx+1]);bad=1;continue;}
+            haveds=1;idx+=2;
+          }
+          else {load_error("%s:%d: unexpected \"%s\" in auto %s",script_name,line,tk[idx],tk[0]);bad=1;continue;}
+        }
+        if(!add_cmd(C_AUTOVERB,line,arg,0.0)){bad=1;continue;}
+        cmds[ncmds-1].av=verb;
+        snprintf(cmds[ncmds-1].av_name,sizeof(cmds[ncmds-1].av_name),"%s",par2);
+        cmds[ncmds-1].av_nd=havey;cmds[ncmds-1].av_d[0]=y0;cmds[ncmds-1].av_d[1]=y1;
+        cmds[ncmds-1].av_haveds=haveds;cmds[ncmds-1].av_ds=dsv;
+      }
       cmds[ncmds-1].ag_kind=kind;
       cmds[ncmds-1].ag_n=nn;
       cmds[ncmds-1].ag_label=lab;
       cmds[ncmds-1].ag_branch=br;
       strcpy(cmds[ncmds-1].ag_sym,sym);
+      if(kind==AGX_NEAR){snprintf(cmds[ncmds-1].av_name2,sizeof(cmds[ncmds-1].av_name2),"%s",ok[1]);cmds[ncmds-1].av_d[0]=nearv;}
+      if(kind==AGX_BRPT){cmds[ncmds-1].av_br=brpt;cmds[ncmds-1].av_pt=ptn;}
     }
     else if(strcmp(word,"shot")==0){
       const char *ap=arg;
@@ -1440,6 +1596,38 @@ void ps_restore(void);
 void svg_restore(void);
 int auto_diagram_to_file(const char *filename,int svg);
 
+/* The verbs of the auto command that set something or start a run (auto open, steady, periodic, twopar, xaxis, yaxis).  They run inside the poll
+   of the script, so XPP is marked busy for the length of the call: a run asks for events, and without this the next line of the script would be
+   started in the middle of it. */
+static void run_auto_verb(SCMD *c)
+{
+  char err[300];
+  int rc=0,was_top=at_top;
+  err[0]=0;
+  at_top=0;
+  switch(c->av){
+  case AV_OPEN:    rc=auto_verb_open(err,sizeof(err));break;
+  case AV_STEADY:  rc=auto_verb_steady(c->av_name,c->av_d[0],c->av_d[1],c->av_haveds,c->av_ds,c->av_append,err,sizeof(err));break;
+  case AV_ORBIT:   rc=auto_verb_orbit(c->av_name,c->av_d[0],c->av_d[1],c->av_haveds,c->av_ds,c->av_append,err,sizeof(err));break;
+  case AV_XAXIS:   rc=auto_verb_xaxis(c->av_d[0],c->av_d[1],err,sizeof(err));break;
+  case AV_YAXIS:   rc=auto_verb_yaxis(c->av_pt,c->av_name,c->av_nd,c->av_d[0],c->av_d[1],err,sizeof(err));break;
+  case AV_PERIODIC:
+  case AV_TWOPAR:
+    /* first the point (as auto goto does), then what starts from it */
+    if(auto_verb_open(err,sizeof(err))){rc=1;break;}
+    if(c->ag_kind==AGX_NEAR)rc=auto_goto_near(c->av_name2,c->av_d[0],c->ag_branch,err,sizeof(err));
+    else if(c->ag_kind==AGX_BRPT)rc=auto_goto_brpt(c->av_br,c->av_pt,err,sizeof(err));
+    else rc=auto_goto_point(c->ag_kind,c->ag_sym,c->ag_n,c->ag_label,c->ag_branch,err,sizeof(err));
+    if(rc)break;
+    if(c->av==AV_PERIODIC)rc=auto_verb_periodic(c->av_haveds,c->av_ds,err,sizeof(err));
+    else rc=auto_verb_twopar(c->av_name,c->av_nd,c->av_d[0],c->av_d[1],c->av_haveds,c->av_ds,err,sizeof(err));
+    break;
+  default: rc=0;
+  }
+  at_top=was_top;       /* the call is over: the engine is idle again, and goes on with the next line */
+  if(rc)script_fail(c->line,"auto %s: %s",(c->av==AV_OPEN?"open":(c->av==AV_STEADY?"steady":(c->av==AV_ORBIT?"orbit":(c->av==AV_PERIODIC?"periodic":(c->av==AV_TWOPAR?"twopar":(c->av==AV_XAXIS?"xaxis":"yaxis")))))),err);
+}
+
 static void do_shot(SCMD *c)
 {
   int oc=PS_Color,op=PS_Port,of=PS_FONTSIZE,r=1;
@@ -1551,6 +1739,7 @@ int script_poll(int *ms,XEvent *ev)
   case C_PRINT:
   case C_AUTOGOTO:
   case C_AUTOLIST:
+  case C_AUTOVERB:
   case C_SHOT:
     if(!at_top){
       if(opt_nopause){
@@ -1565,10 +1754,14 @@ int script_poll(int *ms,XEvent *ev)
     else if(c->type==C_PRINT)do_print(c);
     else if(c->type==C_SHOT)do_shot(c);
     else if(c->type==C_AUTOLIST)auto_list_points();
+    else if(c->type==C_AUTOVERB)run_auto_verb(c);
     else {
       char err[300];
-      if(auto_goto_point(c->ag_kind,c->ag_sym,c->ag_n,c->ag_label,c->ag_branch,err,sizeof(err)))
-        script_fail(c->line,"auto goto: %s",err);
+      int rc;
+      if(c->ag_kind==AGX_NEAR)rc=auto_goto_near(c->av_name2,c->av_d[0],c->ag_branch,err,sizeof(err));
+      else if(c->ag_kind==AGX_BRPT)rc=auto_goto_brpt(c->av_br,c->av_pt,err,sizeof(err));
+      else rc=auto_goto_point(c->ag_kind,c->ag_sym,c->ag_n,c->ag_label,c->ag_branch,err,sizeof(err));
+      if(rc)script_fail(c->line,"auto goto: %s",err);
     }
     return 1;
   case C_BROWSER:

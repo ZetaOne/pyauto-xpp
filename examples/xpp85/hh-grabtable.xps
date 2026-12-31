@@ -23,11 +23,8 @@ ans Par2 Min=30|Par2 Max=42|Ds=0.02
 autokeys a t               # Axes -> Two par (gk against I)
 ans Xmin=0|Xmax=20|Ymin=25|Ymax=45
 auto goto HB 1
-autokeys r t               # Run -> Two Param, one way ...
-auto goto HB 1
-autokeys n
-ans Ds=-0.02
-autokeys r t               # ... and the other way
+autokeys r t               # Run -> Two Param, both ways (Both dirs, on by default
+                           # since 29 December)
 auto list
 autokeys f g               # the Grab table again, with the ends of the Hopf curve
 msg "The Hopf curve stops where gk reaches Par2 Min (30) and Par2 Max (42)"

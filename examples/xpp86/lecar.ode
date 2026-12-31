@@ -1,0 +1,38 @@
+# New in XPPAUT 8.6 (Bard Ermentrout, 22 December 2026, updated 29 December):
+# the Morris-Lecar model for the new AUTO features.
+#  - Both dirs (last field of AUTO Numerics; on by default since 29 December,
+#    @ bothdir=0 turns it off): a run that starts a branch is also made the
+#    other way, so one command gives the whole branch
+#  - hints: a line in AUTO Numerics explains the field under the pointer
+#    (button Hints on/off; @ dialoghints=0 starts it off)
+#  - after every run a note says why it stopped and what to change
+#    (AUTO window, and lines "AUTO: ..." in XPP's output)
+#  - script lines that run AUTO without questions: auto steady, orbit,
+#    periodic, twopar, xaxis, yaxis; auto goto iapp=0.08, auto goto br 1 pt 25
+#  - 29 December: a steady-state run first refines the start by Newton
+#    (@ autoequil=0: off); Run -> Periodic and auto orbit first find the
+#    period of the integrated orbit (@ autoperiodic=0: off)
+#  - new @ options: iad, mxbf, iid, itmx, itnw, nwtn, iads, suppbp, bothdir,
+#    autoequil, autoperiodic
+# Scripts: lecar-verbs.xps and lecar-orbit.xps (File -> Do script, keys F D).
+params iapp=0.05,phi=.333
+param v1=-.01,v2=0.15,v3=0.1,v4=0.145,gca=1
+params vk=-.7,vl=-.5,gk=2.0,gl=.5,om=1
+minf(v)=.5*(1+tanh((v-v1)/v2))
+ninf(v)=.5*(1+tanh((v-v3)/v4))
+lamn(v)= phi*cosh((v-v3)/(2*v4))
+ica=gca*minf(v)*(v-1)
+v'=  (iapp+gl*(vl-v)+gk*w*(vk-v)-ica)
+w'= (lamn(v)*(ninf(v)-w))
+aux cur=iapp
+aux ica=ica
+aux ik=gk*w*(v-vk)
+aux rate=phi
+init v=-.144,w=.03
+@ TOTAL=30,DT=.05,xlo=-.6,xhi=1.2,ylo=-.25,yhi=1.2
+@ xplot=v,yplot=w
+# AUTO options
+@ dsmin=1e-5,dsmax=.02,parmin=-.2 parmax=.5
+@ npr=500,nmax=2000
+@ autoymax=.4,autoymin=-.5,autoxmin=-.2,autoxmax=.5
+done

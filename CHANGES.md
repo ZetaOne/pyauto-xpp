@@ -4,6 +4,51 @@ This folder starts from pyxpp by Youngmin Park
 (https://github.com/youngmp/pyxpp, GPL-2.0-or-later; copy in
 `../resources/pyxpp`). The Python import name is still `pyxpp` for now.
 
+## 2026-12-31 (v0.10.0): XPPAUT 8.6 of 29 December
+
+- **XPP source: 8.6 of 29 Dec 2026** (from 8.5 of 15 Dec), merged three ways as before (base:
+  the 15 Dec tarball; theirs: `resources/xppsrc8.6-2026-12-29.tgz`). 21 files changed; one
+  conflict (`kinescope.c`: our `<stdlib.h>` kept, Bard's new `do_expose` declaration moved
+  below the X11 includes). XPP reports 8.6.0.
+- **Both dirs** (22/29 Dec): a run that starts a branch (a new start, a two-parameter curve
+  from LP/HB/PD/TR, a switch at BP) is also made the other way, inside the same call. On by
+  default, as in XPP. `bothdir=0/1` in `m.auto.numerics()` or any run;
+  `m.auto.settings["bothdir"]`; `Diagram.branches()` splits a result into one Diagram per
+  direction. **Behaviour change:** a run from scratch now returns both directions (more
+  points, special points from both sides); code that made the second direction by hand gets
+  duplicates (harmless) or should pass `bothdir=0`.
+- **Rough starts** (29 Dec): a steady-state run first refines its starting state by Newton
+  (from the initial conditions, else the end of the stored orbit, else after integrating);
+  the initial conditions are left alone. `autoequil=0/1`.
+- **Periodic runs find the period first** (29 Dec): a periodic run from scratch takes the
+  period of the stored orbit as Initialconds > Periodic does and integrates one cycle from
+  the maximum. `autoperiodic=0/1`; a run given `initial=` turns it off for that run (the
+  orbit you pass is the start).
+- **End-of-run notes** (22 Dec): XPP's "AUTO: ..." notes (why a run stopped, what to change,
+  how the start was prepared) are in `Diagram.notes` and `m.auto.notes`.
+- **Script verbs as methods** (22/29 Dec): `m.auto.steady(par, min, max)`,
+  `m.auto.orbit(par, min, max)` (orbits from the orbit integrated last),
+  `m.auto.periodic(hopf)`, `m.auto.twopar(point, param2)`, `m.auto.goto(par=value)` /
+  `goto(branch=, pt=)`, mirroring `auto steady / orbit / periodic / twopar / goto`.
+- Fix: a periodic (or other non-steady) run from scratch on top of an existing diagram sent
+  an answer XPP never asked for (only steady starts ask "Destroy AUTO diagram?"); with
+  `keep=False` the diagram is now reset first, with `keep=True` kept.
+- Fix: `m.set(maxstor=N)` after loading changed only the number, not the storage, so a long
+  run crashed the process; the storage is now resized.
+- Speed: `m.auto.diagram` is cached until the next call into XPP (repeated reads, `solution()`,
+  two-parameter runs: a run used to rebuild the diagram several times); the diagram is built
+  with shared name maps, and the C side reads the points in order instead of walking the list
+  from the head for each (O(n) instead of O(n^2)); `m.pars` / `m.ics` look names up in a dict
+  (snapshot/restore were O(n^2) in the number of parameters); `Point.eigenvalues` sets only
+  AUTO's parameters instead of snapshotting the whole model (2.8x); `m.rhs()` skips the
+  answer/transcript machinery (`cobweb_data` about 8x faster). Results unchanged.
+- Docs and examples: `examples/xpp86/` (Bard's lecar.ode with lecar-verbs.xps and
+  lecar-orbit.xps, and `lecar_86.py`, the same steps from Python); usage guide section
+  "AUTO V"; worked-examples Level 8 (`08_auto-in-xppaut-86.ipynb`, models 43-46). Tutorials
+  updated: folds of orbits are `CF` since 8.5 (`p.type == "LP"` on orbits found nothing),
+  hand-made second directions replaced by one Both-dirs run.
+- Tests: 69 (5 new).
+
 ## 2026-12-17 (v0.9.1): v0.9.0 with its wheels
 
 - v0.9.0's wheels were not published: two tests failed on the build machines. Fixed:

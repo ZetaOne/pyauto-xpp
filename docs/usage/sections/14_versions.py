@@ -1,7 +1,7 @@
 # %% [markdown]
 # ## The XPP inside: versions and what each source drop changed
 #
-# The package carries Bard Ermentrout's XPPAUT 8.5 source (15 Dec 2026, `csrc/xppaut/`),
+# The package carries Bard Ermentrout's XPPAUT 8.6 source (29 Dec 2026, `csrc/xppaut/`),
 # updated as new drops arrive; `CHANGES.md` lists each one. The version XPP
 # reports is in the log.
 
@@ -29,6 +29,8 @@ print(next(l for l in m.log.splitlines() if "XPPAUT" in l).strip())
 # | 8.5 (7 Dec 2026) | up to 18 sliders (`@ S1..S18`, `SLIDEEQ`, `SLIDEALL`, ...); Sing pts > All 2D: every equilibrium of a planar flow in the window (`alleq.c`); AUTO's codim-2 table (File > codiM-2 table: BT, CP, ZH, HH, GH) and how a branch of periodic orbits ends (SNIC, homoclinic, or a long-period orbit LPO); line widths `@ lw`, `lwa` | sliders are GUI only; `m.all_equilibria()` (with `.kind` stable, saddle or unstable); `m.auto.codim2()` and `m.auto.branch_ends()`; `lw`, `lwa` through `m.set()` |
 # | update (9-10 Dec 2026) | a parameter box on the graph; PDF output (a file name ending in .pdf in Graphic stuff > Postscript); grid lines and ticks: `@ grid, xtick, ytick, tickfmt, labsize, ticksize`; images of cells `@ cellx, celly` | `m.save_plot("fig.pdf")` (or .ps, .svg); the options through `m.set()` |
 # | update (15 Dec 2026) | AUTO: Par2 Min and Par2 Max stop a two-parameter curve (`@ par2min, par2max`); the Grab table lists every labelled point; folds of periodic orbits are labelled CF | `m.auto.numerics(par2min=30, par2max=42)`, `m.auto.settings["par2min"]`; `Point.type == "CF"` (`special("LP")` still gives every fold, `special("CF")` the folds of orbits, `Point.fold` either); the grab table is `m.auto.diagram.labeled()` |
+# | 8.6 (22 Dec 2026) | AUTO: a hint line in Numerics, and after each run a note on why it stopped and what to change ("AUTO: ..." in the output); Both dirs (last Numerics field): a run that starts a branch is also made the other way; script lines `auto open, steady, periodic, twopar, xaxis, yaxis`, `auto goto par=value`, `auto goto br N pt M`; `@ iad, mxbf, iid, itmx, itnw, nwtn, iads, suppbp, bothdir, dialoghints` | `Diagram.notes` / `m.auto.notes`; `bothdir=` in `m.auto.numerics()` and runs, `m.auto.settings["bothdir"]`, `Diagram.branches()`; `m.auto.steady()`, `periodic()`, `twopar()`, `goto()` (section "AUTO V") |
+# | update (29 Dec 2026) | Both dirs on by default; a steady-state run first refines its start by Newton (`@ autoequil`); a periodic run first finds the period of the stored orbit (`@ autoperiodic`); script line `auto orbit`; the calculator's `ans`; Par2 Min/Max also for delay equations | `autoequil=`, `autoperiodic=` (off for a run given `initial=`); `m.auto.orbit()` |
 # | 13 Nov 2026, later | window-manager close button on every window, bevelled buttons, an X error handler, "OK"/"Close" labels; the integrator draws its progress bar and checks for Esc about 50 times a second instead of at every output point | no window, so nothing to see; results identical; same speed (below) |
 #
 # **The integrator change, timed.** In the X11 GUI each progress/Esc check

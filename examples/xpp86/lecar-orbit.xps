@@ -1,0 +1,25 @@
+# New in XPPAUT 8.6 (update of 29 December 2026), in AUTO:
+#  - Both dirs is on by default (@ bothdir=0 turns it off)
+#  - a steady-state run first refines the starting state by Newton, so it
+#    can start from initial conditions that are not at rest
+#    (@ autoequil=0 turns it off)
+#  - Run -> Periodic and the new script line auto orbit start from the orbit
+#    that was integrated last: its period is found first, as
+#    Initialconds -> Periodic does (@ autoperiodic=0 turns it off)
+# 1. A rough start: v = 0.1, w = 0.3 is not a rest state, and nothing is
+#    integrated first. AUTO's Newton alone would fail; XPP refines it.
+set iapp=0.05;v=0.1;w=0.3
+auto open
+auto steady iapp -0.2 0.5     # both ways: the whole S curve, LP, LP, HB
+auto list
+pause "Started from a state that is not at rest: see the AUTO: steady start note in XPP's output. Enter: spiking orbits"
+# 2. Integrate at iapp = 0.15, where the cell fires, for several stretches
+#    of 30: the stored orbit is not one period. auto orbit finds the period
+#    first, then follows the periodic orbits in iapp (append: same diagram;
+#    suppbp=1: no branch points on the orbits, as in Numerics SuppBP).
+set iapp=0.15;suppbp=1
+keys i g i l i l i l
+auto orbit iapp -0.2 0.5 append
+auto yaxis hi v               # the maximum of v on the vertical axis (fitted)
+auto list
+msg "Periodic orbits from an integrated orbit (period found first: AUTO: periodic start in the output). Down: to the SNIC by the fold LP of rest (MX, iapp = 0.083). Up: to the fold CF (0.242), then back over the unstable orbits"

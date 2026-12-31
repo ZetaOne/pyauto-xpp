@@ -67,6 +67,7 @@ typedef struct diagram {
 typedef struct {
   int plot,var,icp1,icp2,icp3,icp4,icp5;
   double xmin,ymin,xmax,ymax;
+  int set;      /* 1 once the window has been saved by a view that was really used (Old2p starts with 0) */
 }  AUTOAX;
 
 
@@ -105,7 +106,20 @@ void add_ps_point(double *par, double per, double *uhigh, double *ulow, double *
 void auto_line(double x1i, double y1i, double x2i, double y2i);
 void add_point(double *par, double per, double *uhigh, double *ulow, double *ubar, double a, int type, int flag, int lab, int npar, int icp1, int icp2, int flag2,int icp3, int icp4, double *evr, double *evi);
 void get_bif_sym(char *at, int itp);
-void get_diag_sym(char *at, int itp, double per);
+void get_diag_sym(char *at, int itp, int ibr);
+void auto_view_changed(void);
+int auto_view_from_diagram(int twopar);
+int auto_count_drawn(void);
+/* the script verbs of xpp_script.c */
+int auto_verb_open(char *err,int len);
+int auto_verb_steady(const char *par,double lo,double hi,int haveds,double ds,int append,char *err,int len);
+int auto_verb_periodic(int haveds,double ds,char *err,int len);
+int auto_verb_orbit(const char *par,double lo,double hi,int haveds,double ds,int append,char *err,int len);
+int auto_verb_twopar(const char *par2,int haveY,double y0,double y1,int haveds,double ds,char *err,int len);
+int auto_verb_xaxis(double lo,double hi,char *err,int len);
+int auto_verb_yaxis(int kind,const char *var,int haveY,double y0,double y1,char *err,int len);
+int auto_goto_near(const char *par,double val,int branch,char *err,int errsize);
+int auto_goto_brpt(int br,int pt,char *err,int errsize);
 void info_header(int flag2, int icp1, int icp2);
 void new_info(int ibr, int pt, char *ty, int lab, double *par, double norm, double u0, double per, int flag2, int icp1, int icp2);
 void traverse_out(DIAGRAM *d, int *ix, int *iy, int dodraw);

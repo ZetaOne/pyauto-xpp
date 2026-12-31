@@ -1,7 +1,7 @@
 # Worked examples: pyauto-xpp in notebooks
 
-Forty-two models, from a first phase plane to AUTO on delay equations and the
-new map tools of XPPAUT 8.4, in eight Jupyter notebooks, one per level. They use XPPAUT 8.4 and its AUTO
+Forty-six models, from a first phase plane to AUTO on delay equations, the
+map tools of XPPAUT 8.4 and the new AUTO starts of XPPAUT 8.6, in nine Jupyter notebooks. They use XPPAUT 8.6 and its AUTO
 through pyauto-xpp (`pyxpp`). No widgets: each model is built in code with
 `ModelBuilder`, simulated and analysed, drawn with matplotlib, and its numbers
 are checked against exact or published values.
@@ -23,7 +23,8 @@ python run_all.py 03 06b              # only some
 python run_all.py --save              # also store the new outputs in the notebooks
 ```
 
-`run_all.py` runs the notebooks on the default Python 3 kernel. Every
+`run_all.py` runs the notebooks on the default Python 3 kernel (another
+kernel: `PYXPP_KERNEL=name python run_all.py`). Every
 notebook writes its model files to `odes/<section>.ode` and its figures to
 `figures/<section>/`, and its last cell prints `N/M checks passed`.
 
@@ -31,7 +32,8 @@ The models come from two sources:
 
 - the examples of [XPP Studio](https://xpp-studio.github.io/xpp-studio/) (Peter Ashwin and Bard Ermentrout, GPL-3.0);
 - the delay-equation examples that come with XPPAUT 8.2;
-- Bard Ermentrout's map examples for XPPAUT 8.4 (25 November 2026).
+- Bard Ermentrout's map examples for XPPAUT 8.4 (25 November 2026);
+- Bard Ermentrout's Morris–Lecar example for XPPAUT 8.6 (29 December 2026).
 
 Work through them in order: each level builds on the one before.
 
@@ -133,6 +135,18 @@ XPPAUT 8.4's tools for maps (25 Nov): cobwebs, zero-change curves, stable manifo
 | 41 | Ikeda-type map | zero-change curves, fixed points, saddles and a focus |
 | 42 | Ikeda-type map | stable manifold of a saddle without the inverse, checked for invariance |
 
+## Level 8 — AUTO in XPPAUT 8.6: [`08_auto-in-xppaut-86.ipynb`](08_auto-in-xppaut-86.ipynb)
+
+XPPAUT 8.6 (22 and 29 Dec): whole branches from one run, starts that need not be
+at rest, periodic orbits from any integrated orbit, and a note at the end of every run.
+
+| | model | what it shows |
+|---|---|---|
+| 43 | Morris–Lecar | Both dirs: the whole S curve from one run; folds and Hopf (exact) |
+| 44 | Morris–Lecar | a rough start refined by Newton (`autoequil`) |
+| 45 | Morris–Lecar | `m.auto.orbit()`: periodic orbits from an integrated orbit, period found first; SNIC and fold of orbits |
+| 46 | Morris–Lecar | `twopar()`, `goto()`, Par2 bounds and the end-of-run notes (`Diagram.notes`) |
+
 ## Things worth knowing (learned while writing these)
 
 - **Single precision:** XPP stores trajectories in single precision, so stored
@@ -150,6 +164,12 @@ XPPAUT 8.4's tools for maps (25 Nov): cobwebs, zero-change curves, stable manifo
   gives the eigenvalues of an equilibrium.
 - **Two-parameter curves:** they are computed with tighter AUTO tolerances
   (1e-7) automatically.
+- **Both dirs (XPPAUT 8.6):** a run that starts a branch also runs the other
+  way, so special points can appear twice if you still make the second
+  direction by hand; `d.branches()` gives one curve per direction, and
+  `bothdir=0` restores one direction.
+- **Folds of orbits:** since XPPAUT 8.5 a fold of periodic orbits is labelled
+  `CF` (`p.type == "CF"`); `special("LP")` and `p.fold` still include them.
 - **One kernel, many models:** a notebook loads one model after another into
   the same XPP; each section builds and loads its own, so run a section from
   its start.

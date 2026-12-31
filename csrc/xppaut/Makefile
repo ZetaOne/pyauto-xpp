@@ -8,9 +8,9 @@ MANDIR = /usr/local/man/man1
 # End Debian Edit
 #################################
 #
-VERSION=8.5
-MAJORVER=8.5
-MINORVER=2
+VERSION=8.6
+MAJORVER=8.6
+MINORVER=0
 
 ODES=ode/*.ode ode/*.ani canonical/*.* tstauto/*.ode
 DOC=xpp_doc.pdf xpp_sum.pdf install.pdf tree.pdf 
@@ -42,13 +42,13 @@ CC= gcc -std=c99 -pedantic -D_XOPEN_SOURCE=600 -Wall
 #  to create univeral mac app, lipo -create -output xppmac  xppx86 xpparm
 # for I86
 #  -target x86_64-apple-macos10.12  
-CFLAGS= -g -pedantic -O2   -DNOERRNO -DNON_UNIX_STDIO -DAUTO -DCVODE_YES  -DHAVEDLL -DMYSTR1=$(MAJORVER) -DMYSTR2=$(MINORVER)  -I/opt/X11/include   -target x86_64-apple-macos10.12  
+CFLAGS= -g -pedantic -O2   -DNOERRNO -DNON_UNIX_STDIO -DAUTO -DCVODE_YES  -DHAVEDLL -DMYSTR1=$(MAJORVER) -DMYSTR2=$(MINORVER)  -I/opt/X11/include  
 # add this line for x86
 #-target x86_64-apple-macos10.12
 #LDFLAGS=  -m64 -L/usr/lib -L/usr/lib64
 #LDFLAGS=  -m32 -L/usr/X11R6/lib 
 #for i86 -target x86_64-apple-macos10.12    
-LDFLAGS=  -L/usr/X11/lib -fcommon   -target x86_64-apple-macos10.12   
+LDFLAGS=  -L/usr/X11/lib -fcommon   
 # add this line for x86
 # -target x86_64-apple-macos10.12  
 LIBS=  -lX11 -lm -ldl 

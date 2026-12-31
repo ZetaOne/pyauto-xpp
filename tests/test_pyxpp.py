@@ -418,8 +418,11 @@ def _hopf_branch_from_given_orbit(t=None):
 def test_periodic_run_from_a_given_orbit():
     m, d = _hopf_branch_from_given_orbit()
     assert len(d) > 10 and all(p.periodic for p in d)
-    # the first point is the starting data (period in single precision); then AUTO's own
-    for p in d.points[1:]:
+    # the first point of each direction (Both dirs, XPPAUT 8.6) is the starting data
+    # (period in single precision); then AUTO's own
+    for p in d.points:
+        if abs(p.pt) == 1:
+            continue
         assert p.period == pytest.approx(np.pi, abs=1e-8)
         assert p.umax["x"] == pytest.approx(np.sqrt(p.x), abs=1e-6)
     # unevenly spaced times are resampled; a Trajectory works as well
@@ -520,7 +523,8 @@ def test_new_start_keeping_the_diagram_numbers_on():
                     parmin=-0.1, parmax=0.4)
     l1, l2 = [p.label for p in d1.labeled()], [p.label for p in d2.labeled()]
     assert min(l2) == max(l1) + 1
-    assert {abs(p.branch) for p in d2} == {max(abs(p.branch) for p in d1) + 1}
+    # XPPAUT 8.6: Both dirs is on by default, so each run may hold two branches
+    assert min(abs(p.branch) for p in d2) == max(abs(p.branch) for p in d1) + 1
     assert len(m.auto.diagram.labeled()) == len(l1) + len(l2)
     hb = [p for p in d1.labeled() if p.type == "HB"][0]
     po = m.auto.run(grab=hb.label, choice="periodic", nmax=20, ds=0.01)
@@ -707,3 +711,78 @@ def test_save_plot_pdf():
     assert p.read_bytes()[:5] == b"%PDF-"
     assert m.save_plot("grid.svg").stat().st_size > 1000
     m.close()
+
+
+# ----------------------------------------------------------------------
+# XPPAUT 8.6 (22 and 29 December 2026)
+LECAR86 = HERE.parent / "examples" / "xpp86" / "lecar.ode"
+
+
+def test_xpp86_defaults_and_flags():
+    m = pyxpp.load(LECAR86)
+    st = m.auto.settings
+    assert (st["bothdir"], st["autoequil"], st["autoperiodic"]) == (1, 1, 1)
+    m.auto.numerics(bothdir=0, autoequil=0, autoperiodic=0)
+    st = m.auto.settings
+    assert (st["bothdir"], st["autoequil"], st["autoperiodic"]) == (0, 0, 0)
+    m.set(bothdir=1)                       # the @ option
+    assert m.auto.settings["bothdir"] == 1
+
+
+def test_xpp86_steady_from_a_rough_start_both_ways():
+    # v=0.1, w=0.3 is not a rest state: XPP refines it by Newton, and Both dirs gives
+    # the whole S curve (two folds and the Hopf point) in one call
+    m = pyxpp.load(LECAR86)
+    m.set(iapp=0.05, v=0.1, w=0.3)
+    d = m.auto.steady("iapp", -0.2, 0.5)
+    types = sorted(p.type for p in d.labeled() if p.type in ("LP", "HB"))
+    assert types == ["HB", "LP", "LP"]
+    assert any(n.startswith("steady start") for n in d.notes)
+    assert sum("Ended" in n for n in d.notes) == 2          # one note per direction
+    lp = sorted(p.x for p in d.special("LP"))
+    assert lp[0] == pytest.approx(-0.0207, abs=1e-3) and lp[1] == pytest.approx(0.0833, abs=1e-3)
+    # one direction only, as before 8.6
+    m.set(iapp=0.05, v=0.1, w=0.3)
+    d1 = m.auto.steady("iapp", -0.2, 0.5, bothdir=0)
+    assert len({p.branch for p in d1}) == 1 and len(d1) < len(d)
+
+
+def test_xpp86_orbit_finds_the_period_first():
+    m = pyxpp.load(LECAR86)
+    m.set(iapp=0.15)
+    for _ in range(4):
+        m.run_last() if _ else m.run()       # several stretches: not one period
+    po = m.auto.orbit("iapp", -0.2, 0.5, suppbp=1)
+    import re
+    T = [float(re.search(r"period T=([0-9.eE+-]+)", n).group(1)) for n in po.notes if "period T=" in n]
+    assert T and T[0] == pytest.approx(10.04, abs=0.01)
+    assert min(abs(p.period - T[0]) for p in po) < 0.05      # the branch passes through it
+    cf = po.special("CF")
+    assert cf and cf[0].x == pytest.approx(0.242, abs=2e-3)
+    ends = m.auto.branch_ends()
+    assert any(e.type == "SNIC" and e.value == pytest.approx(0.0833, abs=1e-3) for e in ends)
+
+
+def test_xpp86_twopar_and_goto():
+    m = pyxpp.load(LECAR86)
+    m.auto.parameters("iapp", "v1", "phi", "gca", "gk")
+    m.set(iapp=0.05)
+    m.run(); m.run_last()
+    m.auto.steady("iapp", -0.2, 0.5)
+    lp = m.auto.diagram.special("LP")[0]
+    tp = m.auto.twopar(lp, "v1", par2min=-0.05, par2max=0.05, nmax=400)
+    v1 = [p.par["v1"] for p in tp]
+    assert min(v1) >= -0.0501 and max(v1) <= 0.0501
+    assert any("Par2 Min" in n for n in tp.notes)
+    p = m.auto.goto(iapp=0.08)
+    assert p.x == pytest.approx(0.08, abs=5e-3) and m.auto.settings["grabbed"]
+    q = m.auto.goto(branch=1, pt=25)
+    assert abs(q.pt) == 25 and abs(q.branch) == 1
+
+
+def test_maxstor_after_load_grows_the_storage():
+    # setting maxstor after loading used to leave the storage at its old size (a crash)
+    m = pyxpp.load(LECAR)
+    m.set(maxstor=300000)
+    t = m.run(total=10000, dt=0.05)
+    assert len(t) == 200001 and m.numerics["maxstor"] == 300000

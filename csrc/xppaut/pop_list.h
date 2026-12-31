@@ -77,7 +77,19 @@ typedef struct {
 		int n,hot;
                 int hgt,wid;
                 int hh[MAX_N_SBOX];
+                Window hint;     /* the line under the fields that explains the field under the pointer or being edited (0: none) */
+                Window hintbtn;  /* the button Hints on / Hints off beside OK and Cancel (0: none) */
+                int hint_i;      /* the field that the hint is about */
+                int hint_lines;  /* the lines of text that the hint area has (a narrow dialog wraps a long hint) */
 		} STRING_BOX;
+
+/* Optional hints for the fields of the next form dialog: an array of n strings, one for each field, set before do_string_box and set back to NULL
+   after it.  A form that has them shows a line of text under the fields with the hint of the field that the pointer is over, or else of the one that is
+   being edited.  It is NULL except while a dialog that wants it (the AUTO numerics) is up. */
+extern char **sbox_hints;
+/* 1 while the hint line of such dialogs is wanted; the button of the dialog toggles it, @ dialoghints=0 starts it off, and it is also off while the tips of
+   the File menu (TipsFlag) are off */
+extern int DialogHintsFlag;
 
 /* optional field-commit hook for string boxes (see pop_list.c) */
 extern void (*sbox_field_hook)(int field,int n,char values[][MAX_LEN_SBOX]);

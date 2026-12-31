@@ -131,7 +131,7 @@ int pyxpp_c2_row(int k, int *ints, double *dbl, char *txt, double *u, int maxu)
 
 DEFINES = [
     "-DNOERRNO", "-DNON_UNIX_STDIO", "-DAUTO", "-DCVODE_YES", "-DHAVEDLL",
-    "-DMYSTR1=8.5", "-DMYSTR2=2",
+    "-DMYSTR1=8.6", "-DMYSTR2=0",
 ]
 
 

@@ -41,7 +41,7 @@
   },
   {
    "code": "vdp.run()\nprint(vdp.log.strip().splitlines()[-3:])",
-   "out": "['Used 7 constants and 109 symbols ', 'XPPAUT 8.4.2 Copyright (C) 2002-now  Bard Ermentrout ', 'TrueColor visual:  no colormap needed']",
+   "out": "['Used 7 constants and 109 symbols ', 'XPPAUT 8.6.0 Copyright (C) 2002-now  Bard Ermentrout ', 'TrueColor visual:  no colormap needed']",
    "figs": [],
    "sec": 0.0
   },
@@ -217,7 +217,7 @@
    "code": "import numpy as np\nimport matplotlib.pyplot as plt\nfrom pathlib import Path\nimport pyxpp\n\nPKG = Path(pyxpp.__file__).resolve().parents[1]   # the pyauto-xpp folder (examples/lecar.ode is in it)\n\nm = pyxpp.load(PKG / \"examples\" / \"lecar.ode\")\ntr = m.run(iapp=0.1, total=200, dt=0.05)\nprint(tr)\nprint(\"rows:\", len(tr), \" columns:\", tr.names)\nprint(\"t:\", tr.t[:3], \"...\", tr.t[-1])\nprint(\"v (any case):\", tr[\"v\"][:3], tr[\"V\"][:3])\nprint(\"as numpy:\", tr.array.shape, tr.array.dtype)\nprint(tr.to_pandas().describe().loc[[\"min\", \"max\"]].round(4))",
    "out": "<Trajectory 4001 rows x ['t', 'V', 'W', 'CUR', 'ICA', 'IK', 'RATE']>\nrows: 4001  columns: ['t', 'V', 'W', 'CUR', 'ICA', 'IK', 'RATE']\nt: [0.   0.05 0.1 ] ... 200.0\nv (any case): [0.         0.02012537 0.0420657 ] [0.         0.02012537 0.0420657 ]\nas numpy: (4001, 7) float64\n         t       V       W  CUR     ICA      IK   RATE\nmin    0.0 -0.3817  0.0000  0.1 -0.7612  0.0000  0.333\nmax  200.0  0.2831  0.4274  0.1 -0.0097  0.6935  0.333",
    "figs": [],
-   "sec": 0.3
+   "sec": 0.2
   },
   {
    "md": "Auxiliary quantities (`aux` lines) are columns too. The data are what XPP\nstored: single precision, every `nout`-th step, after `trans`."
@@ -257,7 +257,7 @@
    "figs": [
     "sweep.png"
    ],
-   "sec": 0.1
+   "sec": 0.2
   },
   {
    "md": "**XPP's own range integration.** Initialconds > Range (a dialog, answered\nwith a dict) integrates over a range in one go. With \"Reset storage\" = N\nthe runs are stored one after the other."
@@ -311,7 +311,7 @@
   },
   {
    "code": "eqs = []\nfor guess in ({\"v\": -0.4, \"w\": 0.0}, {\"v\": -0.15, \"w\": 0.03}, {\"v\": 0.0, \"w\": 0.3}):\n    e = m.equilibrium(guess)\n    eqs.append(e)\n    print(e, \" eigenvalues:\", np.round(e.eigenvalues, 4))",
-   "out": "<Equilibrium stable V=-0.382505, W=0.00128554>  eigenvalues: [-0.4028+0.j -0.8904+0.j]\n<Equilibrium unstable V=-0.142534, W=0.0340492>  eigenvalues: [ 1.03 +0.j -0.301+0.j]\n<Equilibrium unstable V=0.0276105, W=0.269241>  eigenvalues: [0.5204+0.7811j 0.5204-0.7811j]",
+   "out": "<Equilibrium stable V=-0.382505, W=0.00128554>  eigenvalues: [-0.4028+0.j -0.8904+0.j]\n<Equilibrium saddle V=-0.142534, W=0.0340492>  eigenvalues: [ 1.03 +0.j -0.301+0.j]\n<Equilibrium unstable V=0.0276105, W=0.269241>  eigenvalues: [0.5204+0.7811j 0.5204-0.7811j]",
    "figs": [],
    "sec": 0.0
   },
@@ -333,7 +333,7 @@
    "figs": [
     "phase_plane.png"
    ],
-   "sec": 0.2
+   "sec": 0.1
   },
   {
    "md": "**Direction field and XPP's own picture.** Dir.field/flow draws arrows on\na grid; Graphic stuff > SVG writes the window as XPP draws it."
@@ -592,7 +592,7 @@
   },
   {
    "code": "import numpy as np\nimport matplotlib.pyplot as plt\nfrom pathlib import Path\nimport pyxpp\n\nPKG = Path(pyxpp.__file__).resolve().parents[1]   # the pyauto-xpp folder (examples/lecar.ode is in it)\n\nm = pyxpp.load(PKG / \"examples\" / \"lecar.ode\")\nm.pars[\"iapp\"] = 0.0\nm.run(total=300)\nm.run_last(total=10)                      # sit on the equilibrium\neq = m.auto.run(\"iapp\", start=\"steady\", ds=0.01, dsmax=0.02, parmin=-0.2, parmax=0.5, nmax=2000)\nprint(eq)\nfor p in eq.labeled():\n    print(f\"  label {p.label:2d} {p.type:2s} iapp = {p.x:9.5f}  v = {p.u0['v']:8.5f}  stable: {p.stable}\")",
-   "out": "<Diagram 67 points, labels 1:EP 2:LP 3:LP 4:HB 5:EP>\n  label  1 EP iapp =   0.00000  v = -0.49562  stable: True\n  label  2 LP iapp =   0.08326  v = -0.24491  stable: False\n  label  3 LP iapp =  -0.02073  v = -0.03370  stable: False\n  label  4 HB iapp =   0.20384  v =  0.06953  stable: False\n  label  5 EP iapp =   0.51057  v =  0.12244  stable: True",
+   "out": "<Diagram 91 points, labels 1:EP 2:LP 3:LP 4:HB 5:EP 6:EP 7:EP>\n  label  1 EP iapp =   0.00000  v = -0.49562  stable: True\n  label  2 LP iapp =   0.08326  v = -0.24491  stable: False\n  label  3 LP iapp =  -0.02073  v = -0.03370  stable: False\n  label  4 HB iapp =   0.20384  v =  0.06953  stable: False\n  label  5 EP iapp =   0.51057  v =  0.12244  stable: True\n  label  6 EP iapp =   0.00000  v = -0.49562  stable: True\n  label  7 EP iapp =  -0.20397  v = -0.90792  stable: True",
    "figs": [],
    "sec": 0.0
   },
@@ -601,7 +601,7 @@
   },
   {
    "code": "hb = eq.special(\"HB\")[0]\npo = m.auto.run(grab=hb.label, choice=\"periodic\", ntst=40, dsmax=0.05, nmax=400)\nprint(po)\nlp = [p for p in po.special(\"LP\")]\nprint(\"folds of periodic orbits at iapp =\", [round(p.x, 5) for p in lp])\nprint(\"period at the last point:\", round(po[-1].period, 1), \" at iapp =\", round(po[-1].x, 5))",
-   "out": "<Diagram 50 points, labels 6:LP 7:MX>\nfolds of periodic orbits at iapp = [0.24196]\nperiod at the last point: 262740.2  at iapp = 0.08326",
+   "out": "<Diagram 50 points, labels 8:CF 9:MX>\nfolds of periodic orbits at iapp = [0.24196]\nperiod at the last point: 262740.2  at iapp = 0.08326",
    "figs": [],
    "sec": 0.2
   },
@@ -610,7 +610,7 @@
   },
   {
    "code": "p = lp[0]\nprint(p.type, p.label, \"branch\", p.branch, \"point\", p.pt, \" periodic:\", p.periodic, \" stable:\", p.stable)\nprint(\"  par:\", {k: round(v, 5) for k, v in p.par.items()})\nprint(\"  max v\", round(p.umax[\"v\"], 4), \" min v\", round(p.umin[\"v\"], 4), \" mean v\", round(p.ubar[\"v\"], 4))\nprint(\"  period\", round(p.period, 4), \" norm\", round(p.norm, 4))\nprint(\"  multipliers:\", np.round(p.multipliers, 4))\nd = m.auto.diagram\nprint(\"whole diagram:\", d, \" labels\", [q.label for q in d.labeled()][:6], \"...\")\nprint(\"label 2:\", d.label(2).type, \" branches:\", [len(b) for b in d.branches()])",
-   "out": "LP 6 branch -4 point -10  periodic: True  stable: True\n  par: {'iapp': 0.24196, 'phi': 0.333, 'v1': -0.01, 'v2': 0.15, 'v3': 0.1, 'v4': 0.145, 'gca': 1.0, 'vk': -0.7}\n  max v 0.2556  min v -0.1432  mean v 0.0203\n  period 7.4368  norm 0.3662\n  multipliers: [1.+0.j 1.+0.j]\nwhole diagram: <Diagram 117 points, labels 1:EP 2:LP 3:LP 4:HB 5:EP 6:LP 7:MX>  labels [1, 2, 3, 4, 5, 6] ...\nlabel 2: LP  branches: [67, 50]",
+   "out": "CF 8 branch -4 point -10  periodic: True  stable: True\n  par: {'iapp': 0.24196, 'phi': 0.333, 'v1': -0.01, 'v2': 0.15, 'v3': 0.1, 'v4': 0.145, 'gca': 1.0, 'vk': -0.7}\n  max v 0.2556  min v -0.1432  mean v 0.0203\n  period 7.4368  norm 0.3662\n  multipliers: [1.+0.j 1.+0.j]\nwhole diagram: <Diagram 141 points, labels 1:EP 2:LP 3:LP 4:HB 5:EP 6:EP 7:EP 8:CF 9:MX>  labels [1, 2, 3, 4, 5, 6] ...\nlabel 2: LP  branches: [67, 24, 50]",
    "figs": [],
    "sec": 0.0
   },
@@ -619,7 +619,7 @@
   },
   {
    "code": "df = d.to_pandas(\"v\")\nprint(df.head(4).to_string())\nprint(df[df.type != \"\"][[\"label\", \"type\", \"par\", \"ymax\", \"ymin\", \"period\", \"stable\", \"periodic\"]].round(4).to_string())",
-   "out": "   branch  pt  label type       par   par2      ymax      ymin      norm  period  stable  periodic\n0       1   1      1   EP  0.000000  0.333 -0.495617 -0.495617  0.495617     0.0    True     False\n1       1  -2      0       0.008503  0.333 -0.477514 -0.477514  0.477515     0.0    True     False\n2       1  -3      0       0.016895  0.333 -0.459360 -0.459360  0.459360     0.0    True     False\n3       1  -4      0       0.025147  0.333 -0.441142 -0.441142  0.441143     0.0    True     False\n     label type     par    ymax    ymin       period  stable  periodic\n0        1   EP  0.0000 -0.4956 -0.4956       0.0000    True     False\n14       2   LP  0.0833 -0.2449 -0.2449       0.0000   False     False\n29       3   LP -0.0207 -0.0337 -0.0337       0.0000   False     False\n48       4   HB  0.2038  0.0695  0.0695       4.9850   False     False\n66       5   EP  0.5106  0.1224  0.1224       4.7878    True     False\n76       6   LP  0.2420  0.2556 -0.1432       7.4368    True      True\n116      7   MX  0.0833  0.2512 -0.3965  262740.1743   False      True",
+   "out": "   branch  pt  label type       par   par2      ymax      ymin      norm  period  stable  periodic\n0       1   1      1   EP  0.000000  0.333 -0.495617 -0.495617  0.495617     0.0    True     False\n1       1  -2      0       0.008503  0.333 -0.477514 -0.477514  0.477515     0.0    True     False\n2       1  -3      0       0.016895  0.333 -0.459360 -0.459360  0.459360     0.0    True     False\n3       1  -4      0       0.025147  0.333 -0.441142 -0.441142  0.441143     0.0    True     False\n     label type     par    ymax    ymin       period  stable  periodic\n0        1   EP  0.0000 -0.4956 -0.4956       0.0000    True     False\n14       2   LP  0.0833 -0.2449 -0.2449       0.0000   False     False\n29       3   LP -0.0207 -0.0337 -0.0337       0.0000   False     False\n48       4   HB  0.2038  0.0695  0.0695       4.9850   False     False\n66       5   EP  0.5106  0.1224  0.1224       4.7878    True     False\n67       6   EP  0.0000 -0.4956 -0.4956       0.0000    True     False\n90       7   EP -0.2040 -0.9079 -0.9079       0.0000    True     False\n100      8   CF  0.2420  0.2556 -0.1432       7.4368    True      True\n140      9   MX  0.0833  0.2512 -0.3965  262740.1743   False      True",
    "figs": [],
    "sec": 0.0
   },
@@ -659,7 +659,7 @@
   },
   {
    "code": "import numpy as np\nimport matplotlib.pyplot as plt\nfrom pathlib import Path\nimport pyxpp\n\nPKG = Path(pyxpp.__file__).resolve().parents[1]   # the pyauto-xpp folder (examples/lecar.ode is in it)\n\ncusp = pyxpp.load(text=\"\"\"\nx'=h+r*x-x^3\npar h=-1,r=1\ninit x=-1\n@ total=50\ndone\n\"\"\")\ncusp.run(); cusp.run_last()\nbr = cusp.auto.run(\"h\", start=\"steady\", ds=0.01, dsmax=0.05, parmin=-1, parmax=1, nmax=300)\nlp = br.special(\"LP\")[0]\nprint(f\"fold at h = {lp.x:.6f}  (exact 2/(3 sqrt 3) = {2 / (3 * np.sqrt(3)):.6f})\")\nup = cusp.auto.run(grab=lp.label, param2=\"r\", ds=0.01, nmax=300, parmin=-1, parmax=1)\ndown = cusp.auto.run(grab=lp.label, ds=-0.01)\nfor c in (up, down):\n    h = np.array([p.x for p in c]); r = np.array([p.par[\"r\"] for p in c])\n    print(f\"{len(c)} points, two_par={c[0].two_par}, max |4r^3 - 27h^2| = {np.abs(4 * r**3 - 27 * h**2).max():.1e}\")",
-   "out": "fold at h = 0.384900  (exact 2/(3 sqrt 3) = 0.384900)\n26 points, two_par=True, max |4r^3 - 27h^2| = 6.4e-08\n77 points, two_par=True, max |4r^3 - 27h^2| = 6.5e-08",
+   "out": "fold at h = 0.384900  (exact 2/(3 sqrt 3) = 0.384900)\n103 points, two_par=True, max |4r^3 - 27h^2| = 6.5e-08\n103 points, two_par=True, max |4r^3 - 27h^2| = 6.5e-08",
    "figs": [],
    "sec": 0.0
   },
@@ -668,18 +668,18 @@
   },
   {
    "code": "m = pyxpp.load(PKG / \"examples\" / \"lecar.ode\")\nm.run(total=300); m.run_last(total=10)\neq = m.auto.run(\"iapp\", start=\"steady\", ds=0.01, dsmax=0.02, parmin=-0.2, parmax=0.5, nmax=2000)\nfold = eq.special(\"LP\")[0]\nhopf = eq.special(\"HB\")[0]\nnum = dict(nmax=400, dsmax=0.02, parmin=-0.2, parmax=1.5)\nf1 = m.auto.run(grab=fold.label, param2=\"gca\", ds=0.01, **num)\nf2 = m.auto.run(grab=fold.label, ds=-0.01)\nh1 = m.auto.run(grab=hopf.label, choice=\"two param\", ds=0.01)\nh2 = m.auto.run(grab=hopf.label, choice=\"two param\", ds=-0.01)\nprint(\"fold curve:\", len(f1) + len(f2), \"points;  Hopf curve:\", len(h1) + len(h2), \"points\")\nprint(\"special points on them:\", sorted({(p.type, round(p.x, 3), round(p.par[\"gca\"], 3)) for p in (*f1, *f2, *h1, *h2) if p.type not in (\"\", \"EP\", \"MX\")}))\nfig, ax = plt.subplots(1, 2, figsize=(12, 4.5))\nm.auto.diagram.plot(two_par=True, ax=ax[0])          # the whole diagram, as XPP draws it\nax[0].set(xlim=(-0.2, 0.6), ylim=(0.5, 1.5), title=\"Diagram.plot(two_par=True)\")\nax = ax[1]                                           # the same curves, coloured by kind\nfor c, col, lab in ((f1, \"C0\", \"folds (LP)\"), (f2, \"C0\", None), (h1, \"C3\", \"Hopf (HB)\"), (h2, \"C3\", None)):\n    ax.plot([p.x for p in c], [p.par[\"gca\"] for p in c], color=col, label=lab)\nax.plot(fold.x, 1.0, \"ko\", ms=4); ax.plot(hopf.x, 1.0, \"ks\", ms=4); ax.legend()\nax.set(xlim=(-0.2, 0.6), ylim=(0.5, 1.5), xlabel=\"iapp\", ylabel=\"gca\", title=\"Morris-Lecar in (iapp, gca)\")\nfig.tight_layout(); fig.savefig(FIG / \"lecar_two_par.png\", dpi=110)",
-   "out": "fold curve: 492 points;  Hopf curve: 446 points\nspecial points on them: []",
+   "out": "fold curve: 984 points;  Hopf curve: 892 points\nspecial points on them: []",
    "figs": [
     "lecar_two_par.png"
    ],
-   "sec": 0.4
+   "sec": 0.7
   },
   {
    "md": "**Sub- or supercritical? GH points** (XPP 8.1, `hopf_l1.c`).\n`m.auto.lyapunov(point)` gives the first Lyapunov coefficient l1 and the\nfrequency at a Hopf point: l1 < 0 supercritical (a stable orbit is born),\nl1 > 0 subcritical. In the XPP window a subcritical stretch of a Hopf\ncurve is drawn purple and a sign change is marked GH; headless,\n`m.auto.gh_points(curve)` finds the sign changes the same way."
   },
   {
    "code": "print(\"Hopf at gca = 1: l1 = %.3f, omega = %.4f\" % m.auto.lyapunov(hopf))\nghs = m.auto.gh_points(h1) + m.auto.gh_points(h2)\nfor g in ghs:\n    print(f\"GH at iapp = {g['par']:.4f}, gca = {g['par2']:.4f}  (l1 {g['l1_before']:+.3f} -> {g['l1_after']:+.3f})\")",
-   "out": "Hopf at gca = 1: l1 = 17.692, omega = 1.2605\nGH at iapp = 0.3082, gca = 0.6182  (l1 +0.921 -> -0.093)\nGH at iapp = 0.1252, gca = 0.5534  (l1 -0.501 -> +0.503)",
+   "out": "Hopf at gca = 1: l1 = 17.692, omega = 1.2605\nGH at iapp = 0.3082, gca = 0.6182  (l1 +0.921 -> -0.093)\nGH at iapp = 0.1252, gca = 0.5534  (l1 -0.501 -> +0.503)\nGH at iapp = 0.3082, gca = 0.6182  (l1 +0.921 -> -0.093)\nGH at iapp = 0.1252, gca = 0.5534  (l1 -0.501 -> +0.503)",
    "figs": [],
    "sec": 0.2
   },
@@ -699,16 +699,16 @@
    "code": "bru = pyxpp.load(text=\"\"\"\nx'=a-(b+1)*x+x^2*y\ny'=b*x-x^2*y\npar a=1,b=1\ninit x=1,y=1\n@ total=50\ndone\n\"\"\")\nbru.run(); bru.run_last()\nb1 = bru.auto.run(\"b\", start=\"steady\", ds=0.01, dsmax=0.05, parmin=0, parmax=5, nmax=300)\nhb = b1.special(\"HB\")[0]\nprint(f\"Hopf at b = {hb.x:.6f} for a = 1 (exact 2)\")\nc1 = bru.auto.run(grab=hb.label, choice=\"two param\", param2=\"a\", ds=0.01, nmax=300, parmin=0, parmax=5)\nc2 = bru.auto.run(grab=hb.label, choice=\"two param\", ds=-0.01)\npts = [(p.par[\"a\"], p.x) for p in (*c1, *c2)]\nprint(\"max |b - (1 + a^2)| on the Hopf curve:\", f\"{max(abs(b - 1 - a * a) for a, b in pts):.1e}\")",
    "out": "Hopf at b = 2.000000 for a = 1 (exact 2)\nmax |b - (1 + a^2)| on the Hopf curve: 8.6e-07",
    "figs": [],
-   "sec": 0.1
+   "sec": 0.2
   },
   {
    "md": "The curve is as accurate as AUTO's convergence criteria allow: with\nsmaller `epsl`, `epsu` (and a smaller step) it lies closer to the exact\ncurve. `reset()` clears the diagram first; note that grabbing points and\nrunning leaves the parameters at the values of the last point."
   },
   {
    "code": "bru.auto.reset()\nprint(\"after the runs: a =\", round(bru.pars[\"a\"], 4), \" b =\", round(bru.pars[\"b\"], 4), \"(AUTO leaves the last point's values)\")\nbru.set(a=1, b=1, x=1, y=1)\nbru.run(); bru.run_last()\ntight = dict(epsl=1e-8, epsu=1e-8, epss=1e-6)\nb1 = bru.auto.run(\"b\", start=\"steady\", ds=0.01, dsmax=0.05, parmin=0, parmax=5, nmax=300, **tight)\nhb = b1.special(\"HB\")[0]\nc1 = bru.auto.run(grab=hb.label, choice=\"two param\", param2=\"a\", ds=0.01, dsmax=0.02, nmax=600)\nc2 = bru.auto.run(grab=hb.label, choice=\"two param\", ds=-0.01)\npts = [(p.par[\"a\"], p.x) for p in (*c1, *c2)]\nprint(\"with epsl = epsu = 1e-8: max |b - (1 + a^2)| =\", f\"{max(abs(b - 1 - a * a) for a, b in pts):.1e}\")",
-   "out": "after the runs: a = 0.0873  b = 1.0076 (AUTO leaves the last point's values)\nwith epsl = epsu = 1e-8: max |b - (1 + a^2)| = 9.9e-08",
+   "out": "after the runs: a = 2.0041  b = 5.0166 (AUTO leaves the last point's values)\nwith epsl = epsu = 1e-8: max |b - (1 + a^2)| = 9.9e-08",
    "figs": [],
-   "sec": 0.1
+   "sec": 0.2
   }
  ],
  "11_auto_more": [
@@ -737,16 +737,16 @@
   },
   {
    "code": "ext = r.auto.run(grab=p1[-1], choice=\"extend\", nmax=50, parmax=6)\nprint(\"extend the period-1 branch past its end (c = 4.5) with parmax = 6:\", len(ext),\n      \"more points, c up to\", round(max(p.x for p in ext), 4))",
-   "out": "extend the period-1 branch past its end (c = 4.5) with parmax = 6: 49 more points, c up to 6.0076",
+   "out": "extend the period-1 branch past its end (c = 4.5) with parmax = 6: 1 more points, c up to 1.9887",
    "figs": [],
-   "sec": 0.3
+   "sec": 0.0
   },
   {
    "md": "**Maps.** For a difference equation (`meth=discrete`) AUTO follows fixed\npoints; a 2-cycle is a fixed point of the second iterate. Logistic map\nx -> r x (1 - x): the fixed point loses stability at r = 3, where its\nmultiplier passes -1 (a flip). XPP labels that point HB (AUTO's type 3);\na label with no type is a regular output point (every `npr` steps)."
   },
   {
    "code": "f1 = pyxpp.load(text=\"\"\"\nx(t+1)=r*x*(1-x)\npar r=2.8\ninit x=0.6\n@ meth=discrete,total=200\ndone\n\"\"\")\nf1.run(); f1.run_last()\nm1 = f1.auto.run(\"r\", start=\"steady\", ds=0.01, dsmax=0.02, parmin=2.5, parmax=4, nmax=200)\nprint(\"fixed point:\", [(p.type, round(p.x, 5)) for p in m1.labeled()])\nprint(\"multiplier at the HB point:\", round(m1.special(\"HB\")[0].eigenvalues[0].real, 5), \" exact 2 - r =\", round(2 - m1.special(\"HB\")[0].x, 5))\nf2 = pyxpp.load(text=\"\"\"\nf(x)=r*x*(1-x)\nx(t+1)=f(f(x))\npar r=3.2\ninit x=0.5\n@ meth=discrete,total=400\ndone\n\"\"\")\nf2.run(); f2.run_last()\nm2 = f2.auto.run(\"r\", start=\"steady\", ds=0.01, dsmax=0.02, parmin=2.9, parmax=4, nmax=200)\nprint(\"2-cycle:\", [(p.type, round(p.x, 5)) for p in m2.labeled()], \" (exact PD of the 2-cycle: 1 + sqrt 6 =\", round(1 + 6 ** 0.5, 5), \")\")",
-   "out": "fixed point: [('EP', 2.8), ('HB', 3.00001), ('', 3.75699), ('EP', 4.01642)]\nmultiplier at the HB point: -1.00001  exact 2 - r = -1.00001\n2-cycle: [('EP', 3.2), ('HB', 3.4495), ('EP', 4.00122)]  (exact PD of the 2-cycle: 1 + sqrt 6 = 3.44949 )",
+   "out": "fixed point: [('EP', 2.8), ('HB', 3.00001), ('', 3.75699), ('EP', 4.01642), ('EP', 2.8), ('EP', 2.48327)]\nmultiplier at the HB point: -1.00001  exact 2 - r = -1.00001\n2-cycle: [('EP', 3.2), ('HB', 3.4495), ('EP', 4.00122), ('EP', 3.2), ('BP', 3.00011), ('EP', 2.88087), ('EP', 2.88472), ('', 3.95288), ('EP', 4.01276)]  (exact PD of the 2-cycle: 1 + sqrt 6 = 3.44949 )",
    "figs": [],
    "sec": 0.0
   }
@@ -761,14 +761,14 @@
    "figs": [
     "hh_starts.png"
    ],
-   "sec": 4.5
+   "sec": 4.8
   },
   {
    "md": "**Files.** `write_pts` writes XPP's text table of the diagram; `save` and\n`load` keep a whole diagram (`.auto` file) to reload later; `reset`\ndeletes the diagram and AUTO's files; `clear_grab` drops the grabbed\npoint."
   },
   {
    "code": "lm = pyxpp.load(PKG / \"examples\" / \"lecar.ode\")\nlm.run(total=300); lm.run_last(total=10)\nbr = lm.auto.run(\"iapp\", start=\"steady\", ds=0.01, dsmax=0.02, parmin=-0.2, parmax=0.5, nmax=2000)\nlm.auto.write_pts(\"diagram.dat\")\nprint((lm.workdir / \"diagram.dat\").read_text().splitlines()[:3])\nlm.auto.save(\"lecar.auto\")\nn_before = len(lm.auto.diagram)\nlm.auto.reset()\nprint(\"after reset:\", len(lm.auto.diagram), \"points\")\nlm.auto.load(\"lecar.auto\")\nprint(\"after load:\", len(lm.auto.diagram), \"points (was\", n_before, \")\")\nlm.auto.grab(2)\nprint(\"grabbed:\", lm.auto.settings[\"grabbed\"], \" label\", lm.auto.settings[\"grab_label\"])\nlm.auto.clear_grab()\nprint(\"after clear_grab:\", lm.auto.settings[\"grabbed\"])",
-   "out": "['0 -0.495617 -0.495617 2 1 0', '0.00850324 -0.477514 -0.477514 1 1 0', '0.0168951 -0.45936 -0.45936 1 1 0']\nafter reset: 0 points\nafter load: 67 points (was 67 )\ngrabbed: True  label 2\nafter clear_grab: False",
+   "out": "['0 -0.495617 -0.495617 2 1 0', '0.00850324 -0.477514 -0.477514 1 1 0', '0.0168951 -0.45936 -0.45936 1 1 0']\nafter reset: 0 points\nafter load: 91 points (was 91 )\ngrabbed: True  label 2\nafter clear_grab: False",
    "figs": [],
    "sec": 0.0
   },
@@ -792,7 +792,7 @@
    "code": "from pathlib import Path\nimport pyxpp\n\nPKG = Path(pyxpp.__file__).resolve().parents[1]   # the pyauto-xpp folder (examples/lecar.ode is in it)\n\nfor what, call in (\n        (\"a bad .ode file\", lambda: pyxpp.load(text=\"x'=y+\\ndone\\n\")),\n        (\"File > Quit\", lambda: pyxpp.load(PKG / \"examples\" / \"lecar.ode\").buttons.file.quit(True)),\n        (\"a button that keeps asking\", lambda: pyxpp.load(PKG / \"examples\" / \"lecar.ode\").buttons.file.tutorial()),\n        (\"an unknown parameter\", lambda: pyxpp.load(PKG / \"examples\" / \"lecar.ode\").pars.__setitem__(\"nope\", 1)),\n        (\"AUTO with nothing to start from\", lambda: pyxpp.load(PKG / \"examples\" / \"lecar.ode\").auto.run(\"iapp\"))):\n    try:\n        call()\n    except (pyxpp.XPPError, KeyError, ValueError) as e:\n        print(f\"{what:32s} -> {type(e).__name__}: {str(e).splitlines()[0][:90]}\")",
    "out": "a bad .ode file                  -> XPPError: loading model.ode failed: XPP tried to exit (code 0)\nFile > Quit                      -> XPPError: XPP tried to exit (code 1)\na button that keeps asking       -> XPPError: XPP asked 'link to the HTML manual by setting the environment variable XPPHELP on your com\nan unknown parameter             -> KeyError: \"no parameter 'nope'; have ['iapp', 'phi', 'v1', 'v2', 'v3', 'v4', 'gca', 'vk', 'vl', 'gk'\nAUTO with nothing to start from  -> ValueError: nothing grabbed: give start='steady' (or periodic, ...)",
    "figs": [],
-   "sec": 0.0
+   "sec": 0.1
   },
   {
    "md": "**Limits** (headless XPP):\n\n- Buttons that need a live screen do nothing useful: Window > Scroll,\n  AUTO Axes > Scroll, Viewaxes > Toon, Kinescope (blank frames).\n- Mouse buttons (Initialconds > Mouse, zoom boxes, text placement) take\n  pixel answers `\"ix,iy\"` / `\"x1,y1,x2,y2\"`.\n- Storage is not a limit: XPP (8.1 and later) enlarges it when a run needs more rows\n  than `maxstor` (a 200 001-row run works with the default 5000).\n- A crash inside XPP's C code (a segfault) ends the Python process. Run\n  doubtful models in a subprocess.\n\n**Tips.**\n\n- Start AUTO on an equilibrium: `run()` then `run_last()` before\n  `start=\"steady\"`; for orbits, integrate exactly one period before\n  `start=\"periodic\"`.\n- Writing a file that exists makes XPP ask \"Overwrite?\": answer `True`\n  (e.g. `write_set(\"a.set\", True)`), or the old file stays.\n- Grabbing and running leaves parameters at the last point's values;\n  set them again before a new start.\n- To learn what a button asks, call it with no answers and read\n  `m.transcript`; a wrong dialog field or menu entry lists the right ones.\n- XPP stores data in single precision: compare stored values to about\n  1e-7 relative.\n- Every model has its own XPP; to run many in parallel, use processes\n  (e.g. `concurrent.futures.ProcessPoolExecutor`), one model each."
@@ -806,22 +806,22 @@
  ],
  "14_versions": [
   {
-   "md": "## The XPP inside: versions and what each source drop changed\n\nThe package carries Bard Ermentrout's XPPAUT 8.5 source (15 Dec 2026, `csrc/xppaut/`),\nupdated as new drops arrive; `CHANGES.md` lists each one. The version XPP\nreports is in the log."
+   "md": "## The XPP inside: versions and what each source drop changed\n\nThe package carries Bard Ermentrout's XPPAUT 8.6 source (29 Dec 2026, `csrc/xppaut/`),\nupdated as new drops arrive; `CHANGES.md` lists each one. The version XPP\nreports is in the log."
   },
   {
    "code": "import time\nfrom pathlib import Path\nimport pyxpp\n\nPKG = Path(pyxpp.__file__).resolve().parents[1]   # the pyauto-xpp folder (examples/lecar.ode is in it)\n\nm = pyxpp.load(PKG / \"examples\" / \"lecar.ode\")\nprint(next(l for l in m.log.splitlines() if \"XPPAUT\" in l).strip())",
-   "out": "XPPAUT 8.5.2 Copyright (C) 2002-now  Bard Ermentrout",
+   "out": "XPPAUT 8.6.0 Copyright (C) 2002-now  Bard Ermentrout",
    "figs": [],
    "sec": 0.0
   },
   {
-   "md": "| source | what changed | in pyauto-xpp |\n|---|---|---|\n| 8.1 (11 Nov 2026) | Initialconds > Periodic; phase reduction in Averaging (isostable I, Floquet rho, B correction, H2); subcritical Hopf curves and GH points in AUTO | `buttons.initialconds.periodic`, `buttons.numerics.averaging.isostable` / `floquet_rho` / `b_correction` / `h2` (section \"Analysis tools\"); `auto.lyapunov(point)` and `auto.gh_points(curve)` (section \"AUTO II\": XPP finds GH points while drawing, so headless they are found in Python the same way) |\n| update (13 Nov 2026) | every GIF carries the model, parameters, numerics and a note; Fourier and histograms work on whatever the data browser shows (`get_browser_rows`) | `m.data` reads the browser, so the histogram, Fourier, adjoint, H come back as data (section \"Analysis tools\") |\n| 8.2 (15 Nov 2026) | AUTO for delay equations: equilibria and periodic orbits (`dde_po.c`), with period-doubling and torus detection and two-parameter curves; the characteristic roots of delay equations (`del_spec.c`); a rotatable surface view | `m.auto.run` works on delay equations unchanged; `m.equilibrium()` returns the rightmost characteristic roots; `m.history()` |\n| 8.4 (19 Nov 2026) | a scripting language for the X11 interface (`xpp_script.c`: `set`, `keys`, `autokeys`, `ans`, `auto goto`, loops, `shot`), run with `-script FILE` | it drives XPP's windows, which a headless library does not have: Python is the scripting language here; nothing changes |\n| update (21 Nov 2026) | the full Lyapunov spectrum by the QR method (`lyapunov.c`, Numerics > stocHast > Liapunov): double precision, its own adaptive Dormand-Prince integrator (so independent of Dt and the method), error bars, the sum against the divergence of the flow, the Kaplan-Yorke dimension; recording scripts (File > recOrd script) | `m.lyapunov_spectrum()`, or `buttons.numerics.stochast.liapunov({...})` with the dialog's fields |\n| update (23 Nov 2026) | AUTO: a new start that keeps the diagram numbers its labels and branch after the diagram's own and keeps their restart data (a fix by the author of XPP Lab); fort.8 closed before it is renamed; a missing restart file is skipped; diagrams saved with 17 digits; the model's parameters put back when AUTO stops at NaN or far outside Par min/max | `m.auto.run(..., keep=True)` keeps the diagram on a new start; two of pyauto-xpp's own patches (closing fort.8, appending a missing fort.8) are now in XPP itself and were dropped |\n| update (25 Nov 2026) | maps: Viewaxes > Cobweb for 1D maps; the Nullcline command draws the zero-change curves f = x, g = y of a planar map; Sing pts on a saddle of a planar map computes its stable manifold without the inverse (`mapmanifold.c`, England, Krauskopf & Osinga 2004; Numerics > stabLe manifold, `@ MFLEN=...`); scripted keys go to the window they were sent to (XQuartz) | `m.nullclines()` returns the zero-change curves unchanged; `m.stable_manifold(near=...)` returns both branches; `pyxpp.plot.cobweb(m)` and `cobweb_data(m)` |\n| update (2 Dec 2026) | load-time macros: `#define N=50` in the file, `$N` and `$(N-1)` in any line, `-D N=80` on the command line; Numerics > Method > Symplectic is now the Gauss-Legendre method of order 4 for any dimension (`GL4 tolerance`, `GL4 max iter`) | `pyxpp.load(path, defines={\"N\": 80})`; `m.set(meth=\"gl4\", gl4tol=1e-12, gl4maxiter=50)` (\"symplectic\" still works) |\n| 8.5 (7 Dec 2026) | up to 18 sliders (`@ S1..S18`, `SLIDEEQ`, `SLIDEALL`, ...); Sing pts > All 2D: every equilibrium of a planar flow in the window (`alleq.c`); AUTO's codim-2 table (File > codiM-2 table: BT, CP, ZH, HH, GH) and how a branch of periodic orbits ends (SNIC, homoclinic, or a long-period orbit LPO); line widths `@ lw`, `lwa` | sliders are GUI only; `m.all_equilibria()` (with `.kind` stable, saddle or unstable); `m.auto.codim2()` and `m.auto.branch_ends()`; `lw`, `lwa` through `m.set()` |\n| update (9-10 Dec 2026) | a parameter box on the graph; PDF output (a file name ending in .pdf in Graphic stuff > Postscript); grid lines and ticks: `@ grid, xtick, ytick, tickfmt, labsize, ticksize`; images of cells `@ cellx, celly` | `m.save_plot(\"fig.pdf\")` (or .ps, .svg); the options through `m.set()` |\n| update (15 Dec 2026) | AUTO: Par2 Min and Par2 Max stop a two-parameter curve (`@ par2min, par2max`); the Grab table lists every labelled point; folds of periodic orbits are labelled CF | `m.auto.numerics(par2min=30, par2max=42)`, `m.auto.settings[\"par2min\"]`; `Point.type == \"CF\"` (`special(\"LP\")` still gives every fold, `special(\"CF\")` the folds of orbits, `Point.fold` either); the grab table is `m.auto.diagram.labeled()` |\n| 13 Nov 2026, later | window-manager close button on every window, bevelled buttons, an X error handler, \"OK\"/\"Close\" labels; the integrator draws its progress bar and checks for Esc about 50 times a second instead of at every output point | no window, so nothing to see; results identical; same speed (below) |\n\n**The integrator change, timed.** In the X11 GUI each progress/Esc check\nflushes the X connection, so checking 50 times a second instead of at\nevery stored point speeds up long runs there. Headless the check is a\nstub, so the speed is the same; the numbers are identical."
+   "md": "| source | what changed | in pyauto-xpp |\n|---|---|---|\n| 8.1 (11 Nov 2026) | Initialconds > Periodic; phase reduction in Averaging (isostable I, Floquet rho, B correction, H2); subcritical Hopf curves and GH points in AUTO | `buttons.initialconds.periodic`, `buttons.numerics.averaging.isostable` / `floquet_rho` / `b_correction` / `h2` (section \"Analysis tools\"); `auto.lyapunov(point)` and `auto.gh_points(curve)` (section \"AUTO II\": XPP finds GH points while drawing, so headless they are found in Python the same way) |\n| update (13 Nov 2026) | every GIF carries the model, parameters, numerics and a note; Fourier and histograms work on whatever the data browser shows (`get_browser_rows`) | `m.data` reads the browser, so the histogram, Fourier, adjoint, H come back as data (section \"Analysis tools\") |\n| 8.2 (15 Nov 2026) | AUTO for delay equations: equilibria and periodic orbits (`dde_po.c`), with period-doubling and torus detection and two-parameter curves; the characteristic roots of delay equations (`del_spec.c`); a rotatable surface view | `m.auto.run` works on delay equations unchanged; `m.equilibrium()` returns the rightmost characteristic roots; `m.history()` |\n| 8.4 (19 Nov 2026) | a scripting language for the X11 interface (`xpp_script.c`: `set`, `keys`, `autokeys`, `ans`, `auto goto`, loops, `shot`), run with `-script FILE` | it drives XPP's windows, which a headless library does not have: Python is the scripting language here; nothing changes |\n| update (21 Nov 2026) | the full Lyapunov spectrum by the QR method (`lyapunov.c`, Numerics > stocHast > Liapunov): double precision, its own adaptive Dormand-Prince integrator (so independent of Dt and the method), error bars, the sum against the divergence of the flow, the Kaplan-Yorke dimension; recording scripts (File > recOrd script) | `m.lyapunov_spectrum()`, or `buttons.numerics.stochast.liapunov({...})` with the dialog's fields |\n| update (23 Nov 2026) | AUTO: a new start that keeps the diagram numbers its labels and branch after the diagram's own and keeps their restart data (a fix by the author of XPP Lab); fort.8 closed before it is renamed; a missing restart file is skipped; diagrams saved with 17 digits; the model's parameters put back when AUTO stops at NaN or far outside Par min/max | `m.auto.run(..., keep=True)` keeps the diagram on a new start; two of pyauto-xpp's own patches (closing fort.8, appending a missing fort.8) are now in XPP itself and were dropped |\n| update (25 Nov 2026) | maps: Viewaxes > Cobweb for 1D maps; the Nullcline command draws the zero-change curves f = x, g = y of a planar map; Sing pts on a saddle of a planar map computes its stable manifold without the inverse (`mapmanifold.c`, England, Krauskopf & Osinga 2004; Numerics > stabLe manifold, `@ MFLEN=...`); scripted keys go to the window they were sent to (XQuartz) | `m.nullclines()` returns the zero-change curves unchanged; `m.stable_manifold(near=...)` returns both branches; `pyxpp.plot.cobweb(m)` and `cobweb_data(m)` |\n| update (2 Dec 2026) | load-time macros: `#define N=50` in the file, `$N` and `$(N-1)` in any line, `-D N=80` on the command line; Numerics > Method > Symplectic is now the Gauss-Legendre method of order 4 for any dimension (`GL4 tolerance`, `GL4 max iter`) | `pyxpp.load(path, defines={\"N\": 80})`; `m.set(meth=\"gl4\", gl4tol=1e-12, gl4maxiter=50)` (\"symplectic\" still works) |\n| 8.5 (7 Dec 2026) | up to 18 sliders (`@ S1..S18`, `SLIDEEQ`, `SLIDEALL`, ...); Sing pts > All 2D: every equilibrium of a planar flow in the window (`alleq.c`); AUTO's codim-2 table (File > codiM-2 table: BT, CP, ZH, HH, GH) and how a branch of periodic orbits ends (SNIC, homoclinic, or a long-period orbit LPO); line widths `@ lw`, `lwa` | sliders are GUI only; `m.all_equilibria()` (with `.kind` stable, saddle or unstable); `m.auto.codim2()` and `m.auto.branch_ends()`; `lw`, `lwa` through `m.set()` |\n| update (9-10 Dec 2026) | a parameter box on the graph; PDF output (a file name ending in .pdf in Graphic stuff > Postscript); grid lines and ticks: `@ grid, xtick, ytick, tickfmt, labsize, ticksize`; images of cells `@ cellx, celly` | `m.save_plot(\"fig.pdf\")` (or .ps, .svg); the options through `m.set()` |\n| update (15 Dec 2026) | AUTO: Par2 Min and Par2 Max stop a two-parameter curve (`@ par2min, par2max`); the Grab table lists every labelled point; folds of periodic orbits are labelled CF | `m.auto.numerics(par2min=30, par2max=42)`, `m.auto.settings[\"par2min\"]`; `Point.type == \"CF\"` (`special(\"LP\")` still gives every fold, `special(\"CF\")` the folds of orbits, `Point.fold` either); the grab table is `m.auto.diagram.labeled()` |\n| 8.6 (22 Dec 2026) | AUTO: a hint line in Numerics, and after each run a note on why it stopped and what to change (\"AUTO: ...\" in the output); Both dirs (last Numerics field): a run that starts a branch is also made the other way; script lines `auto open, steady, periodic, twopar, xaxis, yaxis`, `auto goto par=value`, `auto goto br N pt M`; `@ iad, mxbf, iid, itmx, itnw, nwtn, iads, suppbp, bothdir, dialoghints` | `Diagram.notes` / `m.auto.notes`; `bothdir=` in `m.auto.numerics()` and runs, `m.auto.settings[\"bothdir\"]`, `Diagram.branches()`; `m.auto.steady()`, `periodic()`, `twopar()`, `goto()` (section \"AUTO V\") |\n| update (29 Dec 2026) | Both dirs on by default; a steady-state run first refines its start by Newton (`@ autoequil`); a periodic run first finds the period of the stored orbit (`@ autoperiodic`); script line `auto orbit`; the calculator's `ans`; Par2 Min/Max also for delay equations | `autoequil=`, `autoperiodic=` (off for a run given `initial=`); `m.auto.orbit()` |\n| 13 Nov 2026, later | window-manager close button on every window, bevelled buttons, an X error handler, \"OK\"/\"Close\" labels; the integrator draws its progress bar and checks for Esc about 50 times a second instead of at every output point | no window, so nothing to see; results identical; same speed (below) |\n\n**The integrator change, timed.** In the X11 GUI each progress/Esc check\nflushes the X connection, so checking 50 times a second instead of at\nevery stored point speeds up long runs there. Headless the check is a\nstub, so the speed is the same; the numbers are identical."
   },
   {
    "code": "for label, kw in ((\"rk4, dt = 0.05, every step stored\", dict(meth=\"rk4\", dt=0.05, nout=1)),\n                  (\"rk4, dt = 0.05, every 20th step stored\", dict(meth=\"rk4\", dt=0.05, nout=20))):\n    best = min((lambda t0: (m.run(iapp=0.1, total=10000, v=-0.3, w=0, **kw), time.perf_counter() - t0)[1])(time.perf_counter())\n               for _ in range(3))\n    print(f\"{label:40s} {best * 1000:6.0f} ms for {len(m.data):6d} rows, v at t = 10000: {m.data['v'][-1]:.7f}\")",
-   "out": "rk4, dt = 0.05, every step stored           307 ms for 200001 rows, v at t = 10000: -0.2914104\nrk4, dt = 0.05, every 20th step stored      251 ms for  10001 rows, v at t = 10000: -0.2914104",
+   "out": "rk4, dt = 0.05, every step stored           295 ms for 200001 rows, v at t = 10000: -0.2914104\nrk4, dt = 0.05, every 20th step stored      245 ms for  10001 rows, v at t = 10000: -0.2914104",
    "figs": [],
-   "sec": 1.7
+   "sec": 1.6
   }
  ],
  "04b_runs": [
@@ -869,6 +869,46 @@
   {
    "code": "p = stiff.save(\"runs/spiking_cvode.json\")\nprint(p.read_text())\nprint(\"loaded back equal:\", Run.load(p) == stiff)",
    "out": "{\n \"total\": 200,\n \"dt\": 0.05,\n \"meth\": \"cvode\",\n \"tol\": 1e-10,\n \"atol\": 1e-10,\n \"pars\": {\n  \"iapp\": 0.1\n },\n \"ics\": {\n  \"v\": -0.3,\n  \"w\": 0\n },\n \"start\": \"ics\",\n \"name\": \"spiking, cvode\"\n}\n\nloaded back equal: True",
+   "figs": [],
+   "sec": 0.0
+  }
+ ],
+ "12b_auto_86": [
+  {
+   "md": "## AUTO V: what XPPAUT 8.6 changed (Both dirs, rough starts, orbits, notes)\n\nXPPAUT 8.6 (22 December 2026, updated 29 December) changes how AUTO starts a\nbranch. pyauto-xpp follows XPP's defaults, so scripts written for 8.5 can give\nmore points than before; each change can be switched off.\n\n| XPP 8.6 | default | pyauto-xpp |\n|---|---|---|\n| **Both dirs**: a run that starts a branch is also made the other way | on | `bothdir=0/1` in `m.auto.numerics()` or any run; `d.branches()` splits the result |\n| a steady-state run first refines its start by Newton | on | `autoequil=0/1` |\n| a periodic run first finds the period of the stored orbit | on | `autoperiodic=0/1`; off for that run when you pass `initial=` |\n| script lines `auto steady`, `orbit`, `periodic`, `twopar`, `goto` | | `m.auto.steady()`, `orbit()`, `periodic()`, `twopar()`, `goto()` |\n| a note after each run: why it stopped, what to change | | `Diagram.notes`, `m.auto.notes` |\n\nNumerics given to a run stay set afterwards (as in XPP's dialog): after\n`bothdir=0` Both dirs stays off until you turn it on again.\n\n**One call, the whole branch.** Bard's Morris-Lecar example for 8.6, started\nfrom a state that is not at rest at all."
+  },
+  {
+   "code": "import numpy as np\nimport matplotlib.pyplot as plt\nfrom pathlib import Path\nimport pyxpp\n\nPKG = Path(pyxpp.__file__).resolve().parents[1]\nm = pyxpp.load(PKG / \"examples\" / \"xpp86\" / \"lecar.ode\")\nprint({k: m.auto.settings[k] for k in (\"bothdir\", \"autoequil\", \"autoperiodic\")})\n\nm.set(iapp=0.05, v=0.1, w=0.3)            # not a rest state, and nothing integrated first\nd = m.auto.steady(\"iapp\", -0.2, 0.5)      # = m.auto.run(\"iapp\", start=\"steady\", parmin=-0.2, parmax=0.5)\nprint(d)\nfor n in d.notes:\n    print(\"AUTO:\", n)\nprint(\"directions:\", len(d.branches()), \" special points:\", [(p.type, round(p.x, 5)) for p in d.labeled()])",
+   "out": "{'bothdir': 1, 'autoequil': 1, 'autoperiodic': 1}\n<Diagram 89 points, labels 1:EP 2:HB 3:EP 4:EP 5:LP 6:LP 7:EP>\nAUTO: steady start: the starting state was not an equilibrium (residual 0.067); Newton refined it to one (moved 0.056 of its size, residual 1.6e-08)\nAUTO: [Ds=0.02] Ended: iapp=0.510559 left [Par Min, Par Max]=[-0.2, 0.5].  Change Par Min/Par Max in Numerics to go further.\nAUTO: [Ds=-0.02] Ended: iapp=-0.201165 left [Par Min, Par Max]=[-0.2, 0.5].  Change Par Min/Par Max in Numerics to go further.\ndirections: 2  special points: [('EP', 0.05), ('HB', 0.20383), ('EP', 0.51056), ('EP', 0.05), ('LP', -0.02073), ('LP', 0.08326), ('EP', -0.20116)]",
+   "figs": [],
+   "sec": 0.0
+  },
+  {
+   "md": "**Periodic orbits from any integrated orbit.** Before 8.6 the stored orbit had\nto be exactly one period. Now XPP finds the period first. `append=True` adds\nthe orbits to the diagram above; `branch_ends()` says how the branch ends."
+  },
+  {
+   "code": "m.set(iapp=0.15)\nm.run(); m.run_last(); m.run_last()       # 90 time units: about nine periods, not a whole number\npo = m.auto.orbit(\"iapp\", -0.2, 0.5, append=True)\nfor n in po.notes:\n    print(\"AUTO:\", n)\nprint(\"folds of orbits (CF):\", [round(p.x, 5) for p in po.special(\"CF\")])\nprint(\"branch ends:\", [(e.type, round(e.value, 6)) for e in m.auto.branch_ends()])\n\nfig, ax = plt.subplots(figsize=(7, 4.2))\nfor b in d.branches():\n    x = np.array([p.x for p in b]); v = np.array([p.u0[\"v\"] for p in b]); st = np.array([p.stable for p in b])\n    ax.plot(x, np.where(st, v, np.nan), \"r-\", lw=2.5)\n    ax.plot(x, np.where(~st, v, np.nan), \"k-\", lw=1)\nfor b in po.branches():\n    st = np.array([p.stable for p in b])\n    for f in (\"umax\", \"umin\"):\n        y = np.array([getattr(p, f)[\"v\"] for p in b])\n        ax.plot(np.array([p.x for p in b])[st], y[st], \"go\", ms=2)\n        ax.plot(np.array([p.x for p in b])[~st], y[~st], \"bo\", ms=2, mfc=\"none\")\nax.set(xlim=(-0.1, 0.35), xlabel=\"iapp\", ylabel=\"v\", title=\"steady() and orbit(): two calls\")\nfig.tight_layout(); fig.savefig(FIG / \"lecar86.png\", dpi=100)",
+   "out": "AUTO: periodic start: Period T=10.039932. Starting at max of V; total set to T; the stored orbit is used as it is\nAUTO: periodic start: period T=10.0399325 found from the last cycle; the stored orbit is now that one period, starting at the maximum\nAUTO: [Ds=0.02] Newton failed at step 91 even at the smallest step (Dsmin=1e-05).  Lower Dsmin and Dsmax, raise Ntst; the orbit may be near a homoclinic.\nAUTO: [Ds=-0.02] Newton failed at step 37 even at the smallest step (Dsmin=1e-05).  Lower Dsmin and Dsmax, raise Ntst; the orbit may be near a homoclinic.\nfolds of orbits (CF): [0.24196, 0.24196]\nbranch ends: [('SNIC', 0.083257), ('LPO', 0.083257), ('LPO', 0.083257)]",
+   "figs": [
+    "lecar86.png"
+   ],
+   "sec": 0.3
+  },
+  {
+   "md": "**Two parameters and goto.** `twopar(point, param2)` is `auto twopar`:\nthrough a fold, Hopf, PD or TR point, both ways, stopped by Par2 Min/Max.\n`goto(iapp=0.08)` and `goto(branch=1, pt=25)` grab points as `auto goto` does."
+  },
+  {
+   "code": "m2 = pyxpp.load(PKG / \"examples\" / \"xpp86\" / \"lecar.ode\")\nm2.auto.parameters(\"iapp\", \"v1\", \"phi\", \"gca\", \"gk\")   # v1 must be one of AUTO's parameters\nm2.run(); m2.run_last()\nr = m2.auto.steady(\"iapp\", -0.2, 0.5)\nlp = min(r.special(\"LP\"), key=lambda p: p.x)\nc = m2.auto.twopar(lp, \"v1\", par2min=-0.05, par2max=0.05, nmax=400)\nfor n in c.notes:\n    print(\"AUTO:\", n)\nprint(\"v1 from\", round(min(p.par[\"v1\"] for p in c), 5), \"to\", round(max(p.par[\"v1\"] for p in c), 5))\np = m2.auto.goto(iapp=0.08)\nprint(f\"goto(iapp=0.08) -> branch {p.branch}, point {p.pt}, iapp = {p.x:.5f}\")",
+   "out": "AUTO: [Ds=0.02] Ended: v1 reached its bound [Par2 Min, Par2 Max]=[-0.05, 0.05].  Change Par2 Min/Par2 Max in Numerics to go further.\nAUTO: [Ds=-0.02] Ended: v1 reached its bound [Par2 Min, Par2 Max]=[-0.05, 0.05].  Change Par2 Min/Par2 Max in Numerics to go further.\nv1 from -0.05 to 0.04161\ngoto(iapp=0.08) -> branch 1, point -5, iapp = 0.07918",
+   "figs": [],
+   "sec": 0.0
+  },
+  {
+   "md": "**The old behaviour.** `bothdir=0`, `autoequil=0`, `autoperiodic=0` give 8.5's\nruns back. Without the Newton step this start fails at once, and the note\nsays so:"
+  },
+  {
+   "code": "m.auto.numerics(bothdir=0, autoequil=0, autoperiodic=0)\nm.set(iapp=0.05, v=0.1, w=0.3)\nd0 = m.auto.steady(\"iapp\", -0.2, 0.5)\nprint(len(d0), \"points;\", d0.notes)\nm.auto.numerics(bothdir=1, autoequil=1, autoperiodic=1)",
+   "out": "2 points; ['Newton failed at the first step, from the starting point.  Is it an equilibrium? Find one first (Sing pts, Go), or Grab a point.']",
    "figs": [],
    "sec": 0.0
   }

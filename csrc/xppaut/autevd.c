@@ -51,6 +51,17 @@ int imin();
 /* the bounds of the second parameter of a two-parameter run (see init_auto); 0 and 0 is no bound */
 double AutoPar2Min=0.0,AutoPar2Max=0.0;
 
+/* Why the last run ended (set by the core, see auto_syms.h; read by auto_report_end in auto_nox.c) */
+int AutoEndKind=0,AutoEndStep=0,AutoFailKind=0;
+double AutoEndVal=0.0;
+/* The latest point of a run that is going on, for the progress line that byeauto_ shows (auto_x11.c) */
+int AutoProgStep=0,AutoProgBr=0,AutoProgOn=0;
+double AutoProgPar=0.0,AutoProgNorm=0.0;
+/* set when the person presses ABORT or Esc, so that what comes after a run knows that it did not end by itself */
+int AutoAbortFlag=0;
+/* the label that the run was started from (0: a new start), noted when it begins, for the note at its end */
+int AutoStartIrs=0;
+
 void init_auto(ndim,nicp,nbc,ips,irs,ilp,ntst,isp,isw,nmx,npr,
 	  ds,dsmin,dsmax,rl0,rl1,a0,a1,
 	  ip1,ip2,ip3,ip4,ip5,nuzr,epsl,epsu,epss,ncol)
@@ -193,6 +204,11 @@ void addbif(iap_type *iap, rap_type *rap, integer ntots, integer ibrs, double *p
   double    per=par[10];
   /* printf("In add bif \n"); */
   type=get_bif_type(ibrs,ntots,lab);
+  AutoProgStep=(ntots<0)?-ntots:ntots;      /* for the progress line */
+  AutoProgBr=ibrs;
+  AutoProgPar=par[icp1];
+  AutoProgNorm=*a;
+  AutoProgOn=1;
 
   /*if(my_ev.br==abs(*ibr)&&my_ev.pt==abs(*ntot)){evflag=1;}*/
   if(iap->ntot==1)

@@ -106,11 +106,19 @@ class _Named:
         self._m, self._names = model, names
         self._get, self._set, self._kind = getter, setter, kind
 
+    def _lower(self):
+        # lower-case name -> name, rebuilt only if the list of names changes
+        lo = self.__dict__.get("_lo")
+        if lo is None or lo[0] != len(self._names):
+            lo = (len(self._names), {n.lower(): n for n in self._names})
+            self._lo = lo
+        return lo[1]
+
     def _key(self, name):
-        for n in self._names:
-            if n.lower() == name.lower():
-                return n
-        raise KeyError(f"no {self._kind} {name!r}; have {self._names}")
+        try:
+            return self._lower()[str(name).lower()]
+        except KeyError:
+            raise KeyError(f"no {self._kind} {name!r}; have {self._names}") from None
 
     def __getitem__(self, name):
         return self._get(self._key(name))
@@ -125,7 +133,7 @@ class _Named:
         return len(self._names)
 
     def __contains__(self, name):
-        return any(n.lower() == str(name).lower() for n in self._names)
+        return str(name).lower() in self._lower()
 
     def keys(self):
         return list(self._names)
@@ -164,6 +172,8 @@ class Model:
     quiet : send XPP/AUTO terminal output to `m.log` instead of stdout.
     args : extra XPP command-line arguments, e.g. ["-setfile", "x.set"].
     """
+
+    _gen = 0      # bumped by every call into XPP that may change its state (see _run)
 
     def __init__(self, path=None, *, text=None, workdir=None, quiet=True, args=(), defines=None):
         if (path is None) == (text is None):
@@ -250,6 +260,7 @@ class Model:
         return _Ctx()
 
     def _run(self, fn, *args, answers=()):
+        self._gen += 1              # XPP's state may change: cached views (m.auto.diagram) are rebuilt
         self._c.pyxpp_transcript_clear()
         self._lib.tape(answers)
         with self._call():
@@ -366,6 +377,18 @@ class Model:
             # XPP asks for them in Numerics > Method and has no @ option
             sym, typ = gl4[name.lower().replace("_", "")]
             typ.in_dll(self._c, sym).value = typ(value).value if typ is ctypes.c_int else float(value)
+            return
+        if name.lower() == "maxstor":
+            # @ maxstor after loading: XPP only changes the number, but the storage keeps its
+            # old size, so a longer run wrote past it (crash).  Grow the storage first.
+            new = int(value)
+            old = ctypes.c_int.in_dll(self._c, "MAXSTOR").value
+            if new > old:
+                neq = ctypes.c_int.in_dll(self._c, "NEQ").value
+                if not self._c.reallocstor(neq + 1, new):
+                    raise XPPError(f"cannot allocate storage for maxstor={new}")
+            # smaller: the arrays stay as large as they are, XPP keeps fewer rows
+            ctypes.c_int.in_dll(self._c, "MAXSTOR").value = max(new, 2)
             return
         r = self._c.pyxpp_set_option(str(name).encode(), format_answer(value).encode())
         if r != 0:
@@ -682,7 +705,10 @@ class Model:
         elif point is not None:
             for i, v in enumerate(point):
                 y[i] = v
-        self._run(self._c.pyxpp_rhs, float(t), y, dy)
+        with self._call():          # a pure evaluation: no answers, no transcript
+            rc = self._c.pyxpp_rhs(float(t), y, dy)
+        if rc != 0:
+            raise XPPError(self._c.pyxpp_error().decode(errors="replace"))
         return {self.vars[i]: dy[i] for i in range(n)}
 
     def vector_field(self, x, y, xlo, xhi, ylo, yhi, grid=16, point=None, t=0.0):

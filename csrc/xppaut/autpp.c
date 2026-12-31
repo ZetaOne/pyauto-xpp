@@ -16,6 +16,9 @@ extern XAUTO xAuto;
 
 extern int (*rhs)();
 extern double constants[],last_ic[];
+/* a steady-state start that was refined by Newton (auto_prepare_equilibrium in auto_nox.c) is used instead of the initial conditions, which are left alone */
+extern int AutoStartOverrideOn;
+extern double AutoStartX[];
 
 extern int Auto_index_to_array[8];
 extern int NewPeriodFlag;
@@ -155,7 +158,7 @@ doublereal *u, *par,t;
 
   if(NewPeriodFlag==0){  
     for(i=0;i<ndim;i++)
-      u[i]=last_ic[i];
+      u[i]=(AutoStartOverrideOn&&i<MAXODE)?AutoStartX[i]:last_ic[i];
     return 0;
   }
 

@@ -85,6 +85,7 @@ extern double DefXtick,DefYtick;
 extern char DefTickFmt[];
 extern double DefCellX,DefCellY;
 extern double AutoPar2Min,AutoPar2Max;
+extern int auto_iad,auto_mxbf,auto_iid,auto_itmx,auto_itnw,auto_nwtn,auto_iads,SuppressBP,AutoBothDir,DialogHintsFlag,AutoPeriodicPrep,AutoEquilPrep;
 extern int SLIDEEQ,SLIDETRAJ,SLIDEALL,SLIDESEP,SLIDESTR,SLIDESUN;
 extern char SLIDERVAR[MAX_PAR_SLIDERS][20];
 extern double SLIDERLO[MAX_PAR_SLIDERS];
@@ -2120,6 +2121,54 @@ if(msc("PARMIN",s1)){
    	auto_rl0=atof(s2);
 	notAlreadySet.XMAX=0;
    }
+   return;
+ }
+ if(strcmp(s1,"AUTOEQUIL")==0){
+   if ((notAlreadySet.AUTOEQUIL||force)|| ((mask!=NULL)&&(mask->AUTOEQUIL==1))){AutoEquilPrep=(atoi(s2)!=0);notAlreadySet.AUTOEQUIL=0;}
+   return;
+ }
+ if(strcmp(s1,"AUTOPERIODIC")==0){
+   if ((notAlreadySet.AUTOPERIODIC||force)|| ((mask!=NULL)&&(mask->AUTOPERIODIC==1))){AutoPeriodicPrep=(atoi(s2)!=0);notAlreadySet.AUTOPERIODIC=0;}
+   return;
+ }
+ if(strcmp(s1,"DIALOGHINTS")==0){
+   if ((notAlreadySet.DIALOGHINTS||force)|| ((mask!=NULL)&&(mask->DIALOGHINTS==1))){DialogHintsFlag=(atoi(s2)!=0);notAlreadySet.DIALOGHINTS=0;}
+   return;
+ }
+ if(strcmp(s1,"BOTHDIR")==0){
+   if ((notAlreadySet.BOTHDIR||force)|| ((mask!=NULL)&&(mask->BOTHDIR==1))){AutoBothDir=(atoi(s2)!=0);notAlreadySet.BOTHDIR=0;}
+   return;
+ }
+ if(strcmp(s1,"IAD")==0){
+   if ((notAlreadySet.IAD||force)|| ((mask!=NULL)&&(mask->IAD==1))){auto_iad=atoi(s2);notAlreadySet.IAD=0;}
+   return;
+ }
+ if(strcmp(s1,"MXBF")==0){
+   if ((notAlreadySet.MXBF||force)|| ((mask!=NULL)&&(mask->MXBF==1))){auto_mxbf=atoi(s2);notAlreadySet.MXBF=0;}
+   return;
+ }
+ if(strcmp(s1,"IID")==0){
+   if ((notAlreadySet.IID||force)|| ((mask!=NULL)&&(mask->IID==1))){auto_iid=atoi(s2);notAlreadySet.IID=0;}
+   return;
+ }
+ if(strcmp(s1,"ITMX")==0){
+   if ((notAlreadySet.ITMX||force)|| ((mask!=NULL)&&(mask->ITMX==1))){auto_itmx=atoi(s2);notAlreadySet.ITMX=0;}
+   return;
+ }
+ if(strcmp(s1,"ITNW")==0){
+   if ((notAlreadySet.ITNW||force)|| ((mask!=NULL)&&(mask->ITNW==1))){auto_itnw=atoi(s2);notAlreadySet.ITNW=0;}
+   return;
+ }
+ if(strcmp(s1,"NWTN")==0){
+   if ((notAlreadySet.NWTN||force)|| ((mask!=NULL)&&(mask->NWTN==1))){auto_nwtn=atoi(s2);notAlreadySet.NWTN=0;}
+   return;
+ }
+ if(strcmp(s1,"IADS")==0){
+   if ((notAlreadySet.IADS||force)|| ((mask!=NULL)&&(mask->IADS==1))){auto_iads=atoi(s2);notAlreadySet.IADS=0;}
+   return;
+ }
+ if(strcmp(s1,"SUPPBP")==0){
+   if ((notAlreadySet.SUPPBP||force)|| ((mask!=NULL)&&(mask->SUPPBP==1))){SuppressBP=(atoi(s2)!=0);notAlreadySet.SUPPBP=0;}
    return;
  }
 if(strcmp(s1,"PAR2MIN")==0){

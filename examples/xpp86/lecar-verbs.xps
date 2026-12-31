@@ -1,0 +1,24 @@
+# New in XPPAUT 8.6: AUTO from a script, with no questions, and Both dirs.
+# 1. Start in the middle of the S-shaped curve of rest states (iapp = 0.05)
+#    and get the whole curve with one command: Both dirs runs it both ways.
+set iapp=0.05
+keys i g i l i l              # settle at rest
+auto open                     # the AUTO window
+autokeys n                    # Numerics: Both dirs (the last field; on by
+ans Both dirs=1               # default since 29 December)
+auto steady iapp -0.2 0.5     # steady states in iapp, from -0.2 to 0.5: LP, LP, HB
+auto list
+pause "One command, both directions: the whole S curve. See XPP's output for the AUTO: notes. Enter: periodic orbits"
+# 2. The periodic orbits from the Hopf point; their fold is labelled CF
+auto periodic HB 1
+auto yaxis hi v               # the maximum of v on the vertical axis (fitted)
+auto list
+pause "The spiking orbits, their fold CF and where they end. Enter: two parameters"
+# 3. The fold of rest states in (iapp, v1), both ways, v1 kept in [-0.05, 0.05]
+#    (v1: half-activation of the calcium current; twopar takes one of
+#    the five parameters of AUTO's Parameter button)
+autokeys n
+ans Par2 Min=-0.05|Par2 Max=0.05|Nmax=400
+auto twopar LP 1 v1           # through the first fold; v1 on the vertical axis
+auto list
+msg "The fold curve in (iapp, v1), both ways from LP 1, stopped at v1 = -0.05 and 0.05. auto goto iapp=0.08 or auto goto br 1 pt 25 pick other points"

@@ -6,6 +6,9 @@ int auto_thin(void);
 #include "xpp_script.h"
 #include "auto_nox.h"
 #include "init_conds.h"
+#ifndef PARAM_BOX
+#define PARAM_BOX 1       /* the parameter box of find_user_name (as in auto_nox.c) */
+#endif
 #include "derived.h"
 #include "diagram.h"
 #include "ggets.h"
@@ -32,7 +35,12 @@ int auto_thin(void);
 
 #include "pop_list.h"
 #include "auto_syms.h"
+#include <sys/time.h>
 void sptable_refresh_now(void);
+void bound_diagram(double *xlo,double *xhi,double *ylo,double *yhi);
+int check_plot_type(int flag2,int icp1,int icp2);
+void auto_view_changed(void);
+void auto_show_end(const char *what,const char *tryit);
 void sptable_grab_moved(void);
 void sptable_refresh(void);
 void sptable_flush(void);
@@ -377,7 +385,7 @@ static int ag_matches(DIAGRAM *d,int kind,const char *symb,int label,int branch)
 {
   char sy[3];
   if(branch!=0&&d->ibr!=branch)return 0;
-  if(kind==AG_TYPE){get_diag_sym(sy,d->itp,d->per);return sym_match(sy,symb);}
+  if(kind==AG_TYPE){get_diag_sym(sy,d->itp,d->ibr);return sym_match(sy,symb);}
   if(kind==AG_LABEL)return d->lab>0&&d->lab==label;
   return 1;
 }
@@ -390,7 +398,7 @@ static void rec_grabbed(DIAGRAM *d)
   DIAGRAM *p;
   int nth=0;
   if(!script_recording())return;
-  get_diag_sym(sy,d->itp,d->per);
+  get_diag_sym(sy,d->itp,d->ibr);
   for(p=bifd;p!=NULL;p=p->next){
     if(ag_matches(p,AG_TYPE,sy,0,d->ibr))nth++;
     if(p==d)break;
@@ -398,10 +406,31 @@ static void rec_grabbed(DIAGRAM *d)
   rec_auto_goto(sy,d->lab,d->ibr,nth);
 }
 
+/* the same steps as Grab mode followed by FINE (Enter) in traverse_diagram() */
+static void auto_grab_selected(DIAGRAM *sel)
+{
+  int ix,iy;
+  clear_msg();
+  mark_flag=0;
+  DONT_XORCross=0;
+  CUR_DIAGRAM=sel;
+  traverse_out(sel,&ix,&iy,1);
+  XORCross(ix,iy);
+  DONT_XORCross=1;
+  redraw_diagram();
+  RedrawMark();
+  auto_grab_point(sel);
+  evaluate_derived();
+  redo_all_fun_tables();
+  redraw_params();
+  redraw_ics();
+  sptable_grab_moved();     /* the table of labelled points shows which one is grabbed */
+}
+
 int auto_goto_point(int kind,const char *symb,int n,int label,int branch,char *err,int errsize)
 {
   DIAGRAM *d,*sel=NULL;
-  int ix,iy,count=0,total=0;
+  int count=0,total=0;
   if(Auto.exist==0){
     snprintf(err,errsize,"the AUTO window is not open (open it with keys f a)");
     return 1;
@@ -433,23 +462,145 @@ int auto_goto_point(int kind,const char *symb,int n,int label,int branch,char *e
     }
   }
   if(sel==NULL){snprintf(err,errsize,"internal error: point not found");return 1;}
-  /* the same steps as Grab mode followed by FINE (Enter) in traverse_diagram() */
-  clear_msg();
-  mark_flag=0;
-  DONT_XORCross=0;
-  CUR_DIAGRAM=sel;
-  traverse_out(sel,&ix,&iy,1);
-  XORCross(ix,iy);
-  DONT_XORCross=1;
-  redraw_diagram();
-  RedrawMark();
-  auto_grab_point(sel);
-  evaluate_derived();
-  redo_all_fun_tables();
-  redraw_params();
-  redraw_ics();
-  sptable_grab_moved();     /* the table of labelled points shows which one is grabbed */
+  auto_grab_selected(sel);
   return 0;
+}
+
+/* The slot (0, 1, ...) of an AUTO parameter, by the name that the Parameter button gives it; -1 if it is not one of them. */
+int auto_par_slot(const char *name)
+{
+  int i,i1;
+  if(name==NULL||name[0]==0)return -1;
+  i1=find_user_name(PARAM_BOX,(char *)name);
+  if(i1<0)return -1;
+  for(i=0;i<NAutoPar;i++)if(AutoPar[i]==i1)return i;
+  return -1;
+}
+
+/* auto goto <parameter>=<value>: the labelled point whose value of that parameter is the nearest to the value (on that branch, if one is given) */
+int auto_goto_near(const char *par,double val,int branch,char *err,int errsize)
+{
+  DIAGRAM *d,*sel=NULL;
+  double best=0.0,dist;
+  int slot;
+  if(Auto.exist==0){snprintf(err,errsize,"the AUTO window is not open");return 1;}
+  if(NBifs<2||bifd==NULL){snprintf(err,errsize,"there is no AUTO diagram to navigate yet");return 1;}
+  slot=auto_par_slot(par);
+  if(slot<0){snprintf(err,errsize,"%s is not one of AUTO's parameters (see the Parameter button)",par);return 1;}
+  for(d=bifd;d!=NULL;d=d->next){
+    if(d->lab<=0)continue;
+    if(branch!=0&&d->ibr!=branch)continue;
+    dist=fabs(d->par[slot]-val);
+    if(sel==NULL||dist<best){sel=d;best=dist;}
+  }
+  if(sel==NULL){snprintf(err,errsize,"the diagram has no labelled point%s",branch!=0?" on that branch":"");return 1;}
+  auto_grab_selected(sel);
+  return 0;
+}
+
+/* auto goto br B pt P: the point P of branch B (the numbers of the table, which do not change when a run is made shorter; periodic branches are
+   negative, and the sign of the point number, which tells whether it is stable, does not matter) */
+int auto_goto_brpt(int br,int pt,char *err,int errsize)
+{
+  DIAGRAM *d,*sel=NULL;
+  if(Auto.exist==0){snprintf(err,errsize,"the AUTO window is not open");return 1;}
+  if(NBifs<2||bifd==NULL){snprintf(err,errsize,"there is no AUTO diagram to navigate yet");return 1;}
+  for(d=bifd;d!=NULL;d=d->next)
+    if(d->ibr==br&&abs(d->ntot)==abs(pt)){sel=d;break;}
+  if(sel==NULL){snprintf(err,errsize,"the diagram has no point %d on branch %d (see auto list; periodic branches are negative)",pt,br);return 1;}
+  auto_grab_selected(sel);
+  return 0;
+}
+
+/* A margin for a range: 5% of the span at each end; for a flat curve (no span to speak of) 0.1*max(|value|,1) on each side of it, so that a horizontal
+   curve is not drawn along the edge of the plot. */
+static void pad_range(double *lo,double *hi)
+{
+  double span=*hi-*lo,big,c,pad;
+  big=(fabs(*lo)>fabs(*hi))?fabs(*lo):fabs(*hi);
+  if(big<1.0)big=1.0;
+  if(span<=1.e-9*big){
+    c=0.5*(*lo+*hi);
+    pad=0.1*((fabs(c)>1.0)?fabs(c):1.0);
+    *lo=c-pad;
+    *hi=c+pad;
+  }
+  else {
+    pad=0.05*span;
+    *lo-=pad;
+    *hi+=pad;
+  }
+}
+
+/* The limits of the points that are drawn in the present view (as bound_diagram, but it says how many there are). */
+static int drawn_limits(double *xlo,double *xhi,double *ylo,double *yhi)
+{
+  DIAGRAM *d;
+  double x,y1,y2,par1,par2;
+  int n=0;
+  *xlo=*ylo=1.e16;
+  *xhi=*yhi=-1.e16;
+  for(d=bifd;d!=NULL;d=d->next){
+    if(!check_plot_type(d->flag2,d->icp1,d->icp2))continue;     /* only the points that are drawn in this view */
+    par1=d->par[d->icp1];
+    par2=0.0;
+    if(d->icp2<NAutoPar)par2=d->par[d->icp2];
+    auto_xy_plot(&x,&y1,&y2,par1,par2,d->per,d->uhi,d->ulo,d->ubar,d->norm);
+    if(x<*xlo)*xlo=x;
+    if(x>*xhi)*xhi=x;
+    if(y2<*ylo)*ylo=y2;
+    if(y1>*yhi)*yhi=y1;
+    n++;
+  }
+  return n;
+}
+
+/* how many points of the diagram the present window would draw (the curves that this view has) */
+int auto_count_drawn(void)
+{
+  double a,b,c,e;
+  if(Auto.exist==0||bifd==NULL||bifd->next==NULL)return 0;
+  return drawn_limits(&a,&b,&c,&e);
+}
+
+/* The vertical axis fitted to the diagram, with a margin (pad_range), and saved as the window of this view. */
+void auto_fit_y_padded(void)
+{
+  double xlo,xhi,ylo,yhi;
+  if(Auto.exist==0||bifd==NULL||bifd->next==NULL)return;
+  if(drawn_limits(&xlo,&xhi,&ylo,&yhi)==0)return;
+  pad_range(&ylo,&yhi);
+  Auto.ymin=ylo;
+  Auto.ymax=yhi;
+  auto_view_changed();
+  draw_bif_axes();
+  redraw_diagram();
+}
+
+/* A window for the one-parameter (twopar=0) or two-parameter (twopar=1) view when nothing has been saved for it, or what was saved shows none of the
+   curves: the parameters of the latest point of that kind, and both axes fitted to the points, with a margin.  Returns 0 if there is no such point. */
+int auto_view_from_diagram(int twopar)
+{
+  DIAGRAM *d,*last=NULL;
+  double xlo,xhi,ylo,yhi;
+  if(Auto.exist==0||bifd==NULL||bifd->next==NULL)return 0;
+  for(d=bifd;d!=NULL;d=d->next)
+    if((d->flag2>0)==(twopar!=0))last=d;
+  if(last==NULL)return 0;
+  Auto.icp1=last->icp1;
+  if(twopar){
+    Auto.icp2=last->icp2;
+    Auto.plot=4;                    /* Two par */
+  }
+  else if(Auto.plot==4)Auto.plot=2;  /* hi-lo */
+  if(drawn_limits(&xlo,&xhi,&ylo,&yhi)==0)return 0;
+  pad_range(&xlo,&xhi);
+  pad_range(&ylo,&yhi);
+  Auto.xmin=xlo;
+  Auto.xmax=xhi;
+  Auto.ymin=ylo;
+  Auto.ymax=yhi;
+  return 1;
 }
 
 /* ---- the labelled points of the diagram, for the Grab table (see codim2.c) ----
@@ -463,7 +614,7 @@ static int gt_pass(DIAGRAM *d,int filter)
   char sy[3];
   if(d->lab<=0)return 0;
   if(filter==5)return 1;
-  get_diag_sym(sy,d->itp,d->per);
+  get_diag_sym(sy,d->itp,d->ibr);
   if(sy[0]==' ')return 0;
   switch(filter){
   case 1: return strcmp(sy,"LP")==0||strcmp(sy,CYCLE_FOLD_SYM)==0;
@@ -511,7 +662,7 @@ int auto_grab_text(int filter,int k,char *buf,int len)
   char sy[3];
   int n;
   if(d==NULL)return 0;
-  get_diag_sym(sy,d->itp,d->per);
+  get_diag_sym(sy,d->itp,d->ibr);
   n=snprintf(buf,len,"%4d %5d  %-4s %4d  %s=%.8g",d->ibr,d->ntot,sy,d->lab,upar_names[AutoPar[d->icp1]],d->par[d->icp1]);
   if(n>0&&n<len&&d->icp2<NAutoPar)
     n+=snprintf(buf+n,len-n,"  %s=%.8g",upar_names[AutoPar[d->icp2]],d->par[d->icp2]);
@@ -539,7 +690,7 @@ void auto_list_points(void)
   printf("  %4s %5s %-4s %5s   %s\n","br","pt","type","label","parameter");
   for(d=bifd;d!=NULL;d=d->next){
     if(d->lab==0)continue;
-    get_diag_sym(sy,d->itp,d->per);
+    get_diag_sym(sy,d->itp,d->ibr);
     printf("  %4d %5d %-4s %5d   %.10g\n",d->ibr,d->ntot,sy,d->lab,d->par[d->icp1]);
     n++;
   }
@@ -689,7 +840,7 @@ static void traverse_diagram_x()
        while(1){
          dnew=d->next;
 	 if(dnew==NULL){dnew=d;break;} 
-	 get_diag_sym(symb,dnew->itp,dnew->per);
+	 get_diag_sym(symb,dnew->itp,dnew->ibr);
 	 if(sym_match(symb,nsymb)){d=dnew;found=1;break;} 
          d=dnew;
          /*if(d->lab==0)break;*/
@@ -715,7 +866,7 @@ static void traverse_diagram_x()
        while(1){
          dnew=d->prev;
 	 if(dnew==NULL){dnew=d;break;} 
-	 get_diag_sym(symb,dnew->itp,dnew->per);
+	 get_diag_sym(symb,dnew->itp,dnew->ibr);
 	 if(sym_match(symb,nsymb)){d=dnew;found=1;break;} 
          d=dnew;
        }
@@ -874,6 +1025,53 @@ void refreshdisplay()
    arrives only after the server has dealt with it, and without this it can arrive after the last look at the queue; it then waits for
    the next call, which may be many seconds away when the steps of the continuation are slow, and the button stays blank until then.
    Serving an event can ask for more, so this goes on until nothing more comes. */
+/* Cut a string so that it fits the width of a window, for the characters of the given width. */
+static void auto_fit_text(Window w,int charw,char *s)
+{
+  XWindowAttributes wa;
+  int maxc,l;
+  if(!XGetWindowAttributes(display,w,&wa))return;
+  maxc=(wa.width-16)/(charw>0?charw:6);
+  l=(int)strlen(s);
+  if(maxc>4&&l>maxc){s[maxc-3]='.';s[maxc-2]='.';s[maxc-1]='.';s[maxc]=0;}
+}
+
+/* The note at the end of a run (see auto_report_end in auto_nox.c): what happened in the third line of the information panel under the diagram, and
+   what to try in the hint line under it, where the progress of the run was. */
+void auto_show_end(const char *what,const char *tryit)
+{
+  char w1[320],w2[320];
+  if(Auto.exist==0)return;
+  snprintf(w1,sizeof(w1),"%s",what);
+  snprintf(w2,sizeof(w2),"%s",tryit);
+  auto_fit_text(AutoW.info,DCURXs,w1);
+  auto_fit_text(AutoW.hint,DCURX,w2);
+  XClearArea(display,AutoW.info,0,2*DCURYs+5,0,0,False);
+  draw_auto_info(w1,10,3*DCURYs);
+  snprintf(Auto.hinttxt,255,"%s",w2);
+  display_auto(AutoW.hint);
+  XFlush(display);
+}
+
+/* The progress line of a run: the step, the first parameter and the norm, in the hint line, a few times a second.  The note that says why the run
+   ended (auto_report_end) takes its place when it is over. */
+static void auto_progress(void)
+{
+  struct timeval tv;
+  static double last=0.0;
+  double now;
+  char pn[16]="par";
+  if(!AutoProgOn||Auto.exist==0)return;
+  gettimeofday(&tv,NULL);
+  now=(double)tv.tv_sec+1.e-6*(double)tv.tv_usec;
+  if(now-last<0.25)return;
+  last=now;
+  if(Auto.icp1>=0&&Auto.icp1<NAutoPar)snprintf(pn,sizeof(pn),"%s",upar_names[AutoPar[Auto.icp1]]);
+  snprintf(Auto.hinttxt,255,"Running: step %d   %s=%.5g   norm=%.4g   (ABORT or Esc stops it)",AutoProgStep,pn,AutoProgPar,AutoProgNorm);
+  display_auto(AutoW.hint);
+  XFlush(display);
+}
+
 int byeauto_(iflag)
      int *iflag;
 {
@@ -884,6 +1082,7 @@ int byeauto_(iflag)
   if(Auto.exist==0)return(1);
   *iflag=0;
   sptable_flush();
+  auto_progress();
   do{
     busy=0;
     XSync(display,False);
@@ -895,11 +1094,11 @@ int byeauto_(iflag)
         break;
       case ButtonPress:
         w=event.xbutton.window;
-        if(w==AutoW.abort){SBW;*iflag=1;return(1);}
+        if(w==AutoW.abort){SBW;*iflag=1;AutoAbortFlag=1;return(1);}
         break;
       case KeyPress:
         ch=get_key_press_nr(&event);    /* Esc during a run is not recorded */
-        if(ch==ESC){*iflag=1;return(0);}
+        if(ch==ESC){*iflag=1;AutoAbortFlag=1;return(0);}
         break;
       }
     }

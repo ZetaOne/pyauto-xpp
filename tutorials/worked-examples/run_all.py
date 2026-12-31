@@ -5,9 +5,10 @@ Run every worked-example notebook headless and print one line each: time, checks
     python run_all.py 01 06a       # only some (by the start of the file name)
     python run_all.py --save       # also write the outputs back into the notebooks
 
-The notebooks run on the Jupyter kernel "python3", in this folder.  Each one
+The notebooks run on the Jupyter kernel "python3" (or $PYXPP_KERNEL), in this folder.  Each one
 ends with a cell that prints "N/M checks passed" for the whole notebook.
 """
+import os
 import re
 import sys
 import time
@@ -18,7 +19,7 @@ from nbclient import NotebookClient
 from nbclient.exceptions import CellExecutionError
 
 HERE = Path(__file__).resolve().parent
-KERNEL = "python3"
+KERNEL = os.environ.get("PYXPP_KERNEL", "python3")
 
 
 def last_count(nb):

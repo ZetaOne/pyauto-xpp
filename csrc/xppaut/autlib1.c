@@ -1665,6 +1665,7 @@ solvae(iap_type *iap, rap_type *rap, doublereal *par, integer *icp, FUNI_TYPE((*
     fprintf(fp9,"%4li%6li NOTE:No convergence with fixed step size\n",ibr,ntop);
   }
   if (iads == 0) {
+    AutoFailKind=2;
     goto L5;
   }
 
@@ -1688,6 +1689,7 @@ solvae(iap_type *iap, rap_type *rap, doublereal *par, integer *icp, FUNI_TYPE((*
 /* Minimum stepsize reached */
 
  L4:
+  AutoFailKind=1;
   if (iap->mynode == 0) {
     fprintf(fp9,"%4li%6li NOTE:No convergence using minimum step size\n",ibr,ntop);
   }
@@ -2574,6 +2576,7 @@ swprc(iap_type *iap, rap_type *rap, doublereal *par, integer *icp, FUNI_TYPE((*f
     fprintf(fp9,"%4li%6li NOTE:No convergence when switching branches with fixed step size\n",ibr,ntop);	
   }
   if (iads == 0) {
+    AutoFailKind=3;
     goto L5;
   }
 
@@ -2581,6 +2584,7 @@ swprc(iap_type *iap, rap_type *rap, doublereal *par, integer *icp, FUNI_TYPE((*f
   iap->nit = mxt;
   adptds(iap, rap, rds);
   if (fabs(*rds) < dsmin) {
+    AutoFailKind=3;
     goto L4;
   }
   rlcur[0] = rlold[0] + *rds * rldot[0];
@@ -2988,10 +2992,12 @@ stplae(iap_type *iap, rap_type *rap, doublereal *par, integer *icp, doublereal *
     /*        Maximum number of iterations reached somewhere. */
     itp = -9 - itpst * 10;
     iap->itp = itp;
+    AutoEndKind=AEND_FAIL;AutoEndStep=ntot;AutoEndVal=rlcur[0];
   } else if (istop == -1) {
     /*        ** UZR endpoint */
     itp = itpst * 10 + 9;
     iap->itp = itp;
+    AutoEndKind=AEND_UZ;AutoEndStep=ntot;AutoEndVal=rlcur[0];
   } else {
     if (rlcur[0] < rl0 || rlcur[0] > rl1 || amp < a0 || amp > a1 || ntot 
 	== nmx|| iflag==1) {
@@ -2999,6 +3005,13 @@ stplae(iap_type *iap, rap_type *rap, doublereal *par, integer *icp, doublereal *
       iap->istop = istop;
       itp = itpst * 10 + 9;
       iap->itp = itp;
+      /* the reason, for the note that XPP shows when the run is over */
+      AutoEndStep=ntot;
+      if(rlcur[0] < rl0 || rlcur[0] > rl1){AutoEndKind=AEND_PAR;AutoEndVal=rlcur[0];}
+      else if(amp < a0 || amp > a1){AutoEndKind=AEND_NORM;AutoEndVal=amp;}
+      else if(ntot == nmx)AutoEndKind=AEND_NMAX;
+      else if(loopflag)AutoEndKind=AEND_LOOP;
+      else AutoEndKind=AEND_ABORT;
     }
   }
 
@@ -3110,8 +3123,9 @@ wrline(iap_type *iap, rap_type *rap, doublereal *par, integer *icp, integer *icu
   } else if (itp % 10 == -4) {
     strcpy(atype, "UZ");
   } else if (itp % 10 == 5) {
-    /* a fold of a periodic orbit (it has a period) is not called LP, which is the fold of an equilibrium; see auto_syms.h */
-    strcpy(atype, (par[10]>0.0)?CYCLE_FOLD_SYM:"LP");
+    /* a fold of a branch of periodic orbits is not called LP, which is the fold of an equilibrium; see auto_syms.h.  The same test as the diagram's: a
+       one-parameter continuation of periodic orbits (a homoclinic orbit also has a period slot, its truncation time, but it is not one) */
+    strcpy(atype, (ips==2&&abs(isw)!=2)?CYCLE_FOLD_SYM:"LP");
   } else if (itp % 10 == 6) {
     strcpy(atype, "BP");
   } else if (itp % 10 == 7) {
@@ -5897,6 +5911,7 @@ stepbv(iap_type *iap, rap_type *rap, doublereal *par, integer *icp, FUNI_TYPE((*
     fprintf(fp9,"%4li%6li NOTE:No convergence with fixed step size\n",ibr,ntop);	
   }
   if (iads == 0) {
+    AutoFailKind=2;
     goto L13;
   }
 
@@ -5926,6 +5941,7 @@ stepbv(iap_type *iap, rap_type *rap, doublereal *par, integer *icp, FUNI_TYPE((*
 /* Minimum stepsize reached. */
 
  L12:
+  AutoFailKind=1;
   if (iap->mynode == 0) {
     fprintf(fp9,"%4li%6li, NOTE:No convergence using minimum step size\n",ibr,ntop);	
 
@@ -7269,10 +7285,12 @@ stplbv(iap_type *iap, rap_type *rap, doublereal *par, integer *icp, doublereal *
     /*        ** Maximum number of iterations reached somewhere. */
     itp = -9 - itpst * 10;
     iap->itp = itp;
+    AutoEndKind=AEND_FAIL;AutoEndStep=ntot;AutoEndVal=par[icp[0]];
   } else if (istop == -1) {
     /*        ** UZR endpoint */
     itp = itpst * 10 + 9;
     iap->itp = itp;
+    AutoEndKind=AEND_UZ;AutoEndStep=ntot;AutoEndVal=par[icp[0]];
   } else {
     if (par[icp[0]] < rl0 || par[icp[0]] > rl1 || amp < a0 || amp > a1 || 
 	ntot >= nmx || iflag==1 ) { /* more bye auto */
@@ -7280,6 +7298,12 @@ stplbv(iap_type *iap, rap_type *rap, doublereal *par, integer *icp, doublereal *
       iap->istop = istop;
       itp = itpst * 10 + 9;
       iap->itp = itp;
+      AutoEndStep=ntot;
+      if(par[icp[0]] < rl0 || par[icp[0]] > rl1){AutoEndKind=AEND_PAR;AutoEndVal=par[icp[0]];}
+      else if(amp < a0 || amp > a1){AutoEndKind=AEND_NORM;AutoEndVal=amp;}
+      else if(ntot >= nmx)AutoEndKind=AEND_NMAX;
+      else if(loopflag)AutoEndKind=AEND_LOOP;
+      else AutoEndKind=AEND_ABORT;
     }
   }
 

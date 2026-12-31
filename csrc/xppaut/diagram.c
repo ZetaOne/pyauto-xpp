@@ -576,41 +576,37 @@ void svg_auto()
 
 
 
+/* The limits of the points of the diagram that are drawn in the present view (the one-parameter or the two-parameter one, see check_plot_type): the
+   points of the other kind have no meaning in this view (for a point of one parameter, the "second parameter" is whatever the slot happens to hold).
+   If none is drawn the four numbers are left as they are. */
 void bound_diagram(xlo,xhi,ylo,yhi)
      double *xlo,*xhi,*ylo,*yhi;
 {
   DIAGRAM *d;
-  int type;
-  
-  /*int flag=0;
-  */
   double x,y1,y2,par1,par2=0.0;
+  double lx=1.e16,ly=1.e16,hx=-1.e16,hy=-1.e16;
+  int n=0;
   d=bifd;
   if(d->next==NULL)return;
-  *xlo=1.e16;
-  *ylo=*xlo;
-  *xhi=-*xlo;
-  *yhi=-*ylo;
-  while(1){
-    type=get_bif_type(d->ibr,d->ntot,d->lab);
-    if (type <1)
-    {
-        plintf("Unable to get bifurcation type.\n");
+  while(d!=NULL){
+    if(check_plot_type(d->flag2,d->icp1,d->icp2)){
+      par1=d->par[d->icp1];
+      par2=0.0;
+      if(d->icp2<NAutoPar)par2=d->par[d->icp2];
+      auto_xy_plot(&x,&y1,&y2,par1,par2,d->per,d->uhi,d->ulo,d->ubar,d->norm);
+      if(x<lx)lx=x;
+      if(x>hx)hx=x;
+      if(y2<ly)ly=y2;
+      if(y1>hy)hy=y1;
+      n++;
     }
-    /*if(d->ntot==1)flag=0;
-    else flag=1;
-    Unused here?
-    */
-    par1=d->par[d->icp1];
-    if(d->icp2<NAutoPar)par2=d->par[d->icp2];
-    auto_xy_plot(&x,&y1,&y2,par1,par2,d->per,d->uhi,d->ulo,d->ubar,d->norm);
-    if(x<*xlo)*xlo=x;
-    if(x>*xhi)*xhi=x;
-    if(y2<*ylo)*ylo=y2;
-    if(y1>*yhi)*yhi=y1;
     d=d->next;
-    if(d==NULL)break;
   }
+  if(n==0)return;
+  *xlo=lx;
+  *xhi=hx;
+  *ylo=ly;
+  *yhi=hy;
 }
 
 

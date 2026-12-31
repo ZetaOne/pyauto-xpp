@@ -860,10 +860,22 @@ EXPORT int pyxpp_diag_count(void) {
 /* ints: ibr ntot itp lab icp1 icp2 flag2 index nfpar  (9)
    dbl : norm per torper par[0..19]                     (23)
    vec : uhi ulo u0 ubar evr evi, each NODE long        */
+/* Reading the points in order 0, 1, 2, ... (as Python does) follows the list from the
+   point read last instead of walking it from the head each time (that made reading a
+   whole diagram O(n^2)).  Reading point 0 always starts again from the head, so a list
+   that has changed since is never followed from a stale node. */
+static DIAGRAM *diag_cur = NULL;
+static int diag_cur_k = -1;
 EXPORT int pyxpp_diag_get(int k, int *ints, double *dbl, double *vec) {
-  DIAGRAM *d = bifd;
-  int i;
-  while (k-- > 0 && d) d = d->next;
+  DIAGRAM *d;
+  int i, want = k;
+  if (k > 0 && k == diag_cur_k + 1 && diag_cur) d = diag_cur->next;
+  else {
+    d = bifd;
+    while (k-- > 0 && d) d = d->next;
+  }
+  diag_cur = d;
+  diag_cur_k = d ? want : -1;
   if (!d) return -1;
   ints[0] = d->ibr; ints[1] = d->ntot; ints[2] = d->itp; ints[3] = d->lab;
   ints[4] = d->icp1; ints[5] = d->icp2; ints[6] = d->flag2; ints[7] = d->index;

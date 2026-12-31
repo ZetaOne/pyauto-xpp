@@ -20,6 +20,7 @@
 #include <X11/keysym.h>
 #include <X11/keysymdef.h>
 #include "mykeydef.h"
+void do_expose(XEvent ev); /* pyauto-xpp: moved below the X11 includes */
 extern Display *display;
 extern Window draw_win,main_win,info_pop;
 extern int DCURY;
@@ -126,9 +127,17 @@ void play_back()
   XCopyArea(display,movie[i].xi,draw_win,gc_graph,0,0,w,h,0,0);
   XFlush(display);
   while(1){
-    XNextEvent(display,&ev);
+    /* through xpp_next_event, not XNextEvent: that is how a script gets its keys to a loop that waits for them (the Esc that ends
+       the playback), and without it a script waits here for the Esc to be typed */
+    xpp_next_event(&ev);
     switch(ev.type)
       {
+      case Expose:    /* what the Kinescope menu covered, for example, has to be drawn again; the plot window shows the frame that is on view */
+	if(ev.xexpose.window==draw_win){
+	  if(ev.xexpose.count==0&&show_frame(i,h,w))return;
+	}
+	else do_expose(ev);
+	break;
       case ButtonPress:
 	i++;
 	if(i>=mov_ind)i=0;
@@ -321,6 +330,9 @@ void  auto_play()
 	   
           XNextEvent(display,&ev);
           switch(ev.type){
+			  case Expose:
+			    if(ev.xexpose.window!=draw_win)do_expose(ev);   /* the frames are drawn again every few milliseconds anyway */
+			    break;
 			  case ButtonPress:
 		
 			    return;
